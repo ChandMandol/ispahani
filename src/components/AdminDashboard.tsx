@@ -75,6 +75,16 @@ async function readTeamLogoAsDataUrl(file: File): Promise<string> {
   });
 }
 
+function parseScoreInput(raw: string): number | null {
+  const normalized = raw
+    .trim()
+    .replace(/[০-৯]/g, (d) => String('০১২৩৪৫৬৭৮৯'.indexOf(d)));
+  if (normalized === '') return null;
+  const n = Number(normalized);
+  if (!Number.isFinite(n)) return null;
+  return Math.max(0, Math.min(99, Math.floor(n)));
+}
+
 function MatchAdminCard({
   matchNo,
   state,
@@ -115,17 +125,20 @@ function MatchAdminCard({
     setConfirmReset(false);
   }, [rec?.sa, rec?.sb, rec?.pa, rec?.pb, rec?.w, rec?.done]);
 
-  const parsedA = scoreA.trim() === '' ? null : Math.max(0, Math.min(99, Math.floor(Number(scoreA))));
-  const parsedB = scoreB.trim() === '' ? null : Math.max(0, Math.min(99, Math.floor(Number(scoreB))));
-  const parsedPenA = penA.trim() === '' ? null : Math.max(0, Math.min(99, Math.floor(Number(penA))));
-  const parsedPenB = penB.trim() === '' ? null : Math.max(0, Math.min(99, Math.floor(Number(penB))));
-  const validNums =
-    parsedA !== null && parsedB !== null && Number.isFinite(parsedA) && Number.isFinite(parsedB);
-  const validPenNums =
-    parsedPenA !== null &&
-    parsedPenB !== null &&
-    Number.isFinite(parsedPenA) &&
-    Number.isFinite(parsedPenB);
+  const rawA = parseScoreInput(scoreA);
+  const rawB = parseScoreInput(scoreB);
+  const hasAnyScore = rawA !== null || rawB !== null;
+  const parsedA = hasAnyScore ? (rawA ?? 0) : null;
+  const parsedB = hasAnyScore ? (rawB ?? 0) : null;
+
+  const rawPenA = parseScoreInput(penA);
+  const rawPenB = parseScoreInput(penB);
+  const hasAnyPen = rawPenA !== null || rawPenB !== null;
+  const parsedPenA = hasAnyPen ? (rawPenA ?? 0) : null;
+  const parsedPenB = hasAnyPen ? (rawPenB ?? 0) : null;
+
+  const validNums = parsedA !== null && parsedB !== null;
+  const validPenNums = parsedPenA !== null && parsedPenB !== null;
   const isDraw = validNums && parsedA === parsedB;
   const penWinnerIdx: 0 | 1 | null =
     isDraw && validPenNums && parsedPenA !== parsedPenB ? (parsedPenA > parsedPenB ? 0 : 1) : null;
@@ -237,9 +250,7 @@ function MatchAdminCard({
               </span>
             </div>
             <input
-              type="number"
-              min={0}
-              max={99}
+              type="text"
               inputMode="numeric"
               aria-label={`${teamA.name} স্কোর`}
               value={scoreA}
@@ -278,9 +289,7 @@ function MatchAdminCard({
               </span>
             </div>
             <input
-              type="number"
-              min={0}
-              max={99}
+              type="text"
               inputMode="numeric"
               aria-label={`${teamB.name} স্কোর`}
               value={scoreB}
@@ -311,9 +320,7 @@ function MatchAdminCard({
                   </label>
                   <input
                     id={`pen-a-${matchNo}`}
-                    type="number"
-                    min={0}
-                    max={99}
+                    type="text"
                     inputMode="numeric"
                     value={penA}
                     onChange={(e) => setPenA(e.target.value)}
@@ -327,9 +334,7 @@ function MatchAdminCard({
                   </label>
                   <input
                     id={`pen-b-${matchNo}`}
-                    type="number"
-                    min={0}
-                    max={99}
+                    type="text"
                     inputMode="numeric"
                     value={penB}
                     onChange={(e) => setPenB(e.target.value)}
