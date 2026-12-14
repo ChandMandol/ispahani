@@ -899,79 +899,98 @@ export default function AdminDashboard({
             </div>
             <div>
               <h1 className="font-bangla-display text-xl font-bold text-white">
-                {authStatus.needsSetup ? 'অ্যাডমিন পাসওয়ার্ড সেটআপ' : 'অ্যাডমিন ড্যাশবোর্ড লগইন'}
+                {authStatus.envRequired
+                  ? 'এনভায়রনমেন্ট কনফিগারেশন প্রয়োজন'
+                  : authStatus.needsSetup
+                    ? 'অ্যাডমিন পাসওয়ার্ড সেটআপ'
+                    : 'অ্যাডমিন ড্যাশবোর্ড লগইন'}
               </h1>
               <p className="text-xs text-[#8d97c4] mt-0.5">
-                {authStatus.needsSetup
-                  ? 'প্রথমবার প্রবেশের জন্য একটি নিরাপদ পাসওয়ার্ড তৈরি করুন'
-                  : 'টুর্নামেন্ট পরিচালনার জন্য অ্যাডমিন পাসওয়ার্ড দিন'}
+                {authStatus.envRequired
+                  ? 'অ্যাডমিন পাসওয়ার্ড কোডে সংরক্ষিত নয়'
+                  : authStatus.needsSetup
+                    ? 'প্রথমবার প্রবেশের জন্য একটি নিরাপদ পাসওয়ার্ড তৈরি করুন'
+                    : 'টুর্নামেন্ট পরিচালনার জন্য অ্যাডমিন পাসওয়ার্ড দিন'}
               </p>
             </div>
           </div>
 
-          <form onSubmit={handleAuthSubmit} className="space-y-4">
-            <div>
-              <label htmlFor="adm-pw" className="block text-sm text-[#f3f5ff] mb-1.5">
-                {authStatus.needsSetup ? 'নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)' : 'অ্যাডমিন পাসওয়ার্ড'}
-              </label>
-              <div className="relative">
-                <input
-                  id="adm-pw"
-                  type={showPass ? 'text' : 'password'}
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  autoComplete={authStatus.needsSetup ? 'new-password' : 'current-password'}
-                  className="w-full min-h-[46px] rounded-xl bg-white/[0.06] border border-white/15 pl-3.5 pr-11 text-sm text-white focus:outline-none focus:border-cyan-400"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPass((v) => !v)}
-                  aria-label={showPass ? 'পাসওয়ার্ড লুকান' : 'পাসওয়ার্ড দেখুন'}
-                  className="absolute right-1.5 top-1/2 -translate-y-1/2 min-w-[40px] min-h-[40px] grid place-items-center text-[#8d97c4] hover:text-white cursor-pointer"
-                >
-                  {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
-              </div>
+          {authStatus.envRequired ? (
+            <div className="space-y-3 rounded-2xl bg-amber-500/10 border border-amber-400/30 p-4 text-xs sm:text-sm text-amber-100 leading-relaxed">
+              <p>
+                নিরাপত্তার জন্য অ্যাডমিন পাসওয়ার্ড কোডে রাখা হয়নি। Vercel ড্যাশবোর্ডে এই প্রোজেক্টের{' '}
+                <strong className="text-white">Settings → Environment Variables</strong>-এ নিচের ভেরিয়েবল দুটি যোগ করে পুনরায় ডিপ্লয় করুন:
+              </p>
+              <ul className="space-y-1 text-xs text-amber-200/95 font-mono bg-black/30 rounded-xl p-3">
+                <li>ADMIN_PASSWORD = আপনার_পছন্দের_পাসওয়ার্ড</li>
+                <li>SESSION_SECRET = দীর্ঘ_র‍্যান্ডম_টেক্সট</li>
+              </ul>
             </div>
-
-            {authStatus.needsSetup && (
+          ) : (
+            <form onSubmit={handleAuthSubmit} className="space-y-4">
               <div>
-                <label htmlFor="adm-pw2" className="block text-sm text-[#f3f5ff] mb-1.5">
-                  পাসওয়ার্ড নিশ্চিত করুন
+                <label htmlFor="adm-pw" className="block text-sm text-[#f3f5ff] mb-1.5">
+                  {authStatus.needsSetup ? 'নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)' : 'অ্যাডমিন পাসওয়ার্ড'}
                 </label>
-                <input
-                  id="adm-pw2"
-                  type={showPass ? 'text' : 'password'}
-                  required
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="••••••••"
-                  autoComplete="new-password"
-                  className="w-full min-h-[46px] rounded-xl bg-white/[0.06] border border-white/15 px-3.5 text-sm text-white focus:outline-none focus:border-cyan-400"
-                />
+                <div className="relative">
+                  <input
+                    id="adm-pw"
+                    type={showPass ? 'text' : 'password'}
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="••••••••"
+                    autoComplete={authStatus.needsSetup ? 'new-password' : 'current-password'}
+                    className="w-full min-h-[46px] rounded-xl bg-white/[0.06] border border-white/15 pl-3.5 pr-11 text-sm text-white focus:outline-none focus:border-cyan-400"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPass((v) => !v)}
+                    aria-label={showPass ? 'পাসওয়ার্ড লুকান' : 'পাসওয়ার্ড দেখুন'}
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 min-w-[40px] min-h-[40px] grid place-items-center text-[#8d97c4] hover:text-white cursor-pointer"
+                  >
+                    {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
               </div>
-            )}
 
-            {authError && (
-              <div className="rounded-xl bg-rose-500/15 border border-rose-400/30 px-3.5 py-2.5 text-xs text-rose-200">
-                {authError}
-              </div>
-            )}
+              {authStatus.needsSetup && (
+                <div>
+                  <label htmlFor="adm-pw2" className="block text-sm text-[#f3f5ff] mb-1.5">
+                    পাসওয়ার্ড নিশ্চিত করুন
+                  </label>
+                  <input
+                    id="adm-pw2"
+                    type={showPass ? 'text' : 'password'}
+                    required
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="••••••••"
+                    autoComplete="new-password"
+                    className="w-full min-h-[46px] rounded-xl bg-white/[0.06] border border-white/15 px-3.5 text-sm text-white focus:outline-none focus:border-cyan-400"
+                  />
+                </div>
+              )}
 
-            <button
-              type="submit"
-              disabled={authLoading}
-              className="w-full min-h-[48px] rounded-xl bg-gradient-to-r from-[#7c5cff] to-[#ff4fa3] text-white font-semibold text-sm hover:opacity-95 disabled:opacity-50 cursor-pointer"
-            >
-              {authLoading
-                ? 'যাচাই হচ্ছে…'
-                : authStatus.needsSetup
-                  ? 'পাসওয়ার্ড সংরক্ষণ ও প্রবেশ করুন'
-                  : 'লগইন করুন'}
-            </button>
-          </form>
+              {authError && (
+                <div className="rounded-xl bg-rose-500/15 border border-rose-400/30 px-3.5 py-2.5 text-xs text-rose-200">
+                  {authError}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={authLoading}
+                className="w-full min-h-[48px] rounded-xl bg-gradient-to-r from-[#7c5cff] to-[#ff4fa3] text-white font-semibold text-sm hover:opacity-95 disabled:opacity-50 cursor-pointer"
+              >
+                {authLoading
+                  ? 'যাচাই হচ্ছে…'
+                  : authStatus.needsSetup
+                    ? 'পাসওয়ার্ড সংরক্ষণ ও প্রবেশ করুন'
+                    : 'লগইন করুন'}
+              </button>
+            </form>
+          )}
 
           <div className="mt-5 pt-4 border-t border-white/10 text-center">
             <button

@@ -9,6 +9,7 @@ import {
   claimAdminPassword,
   getPublicState,
   isEnvPasswordActive,
+  isEnvPasswordRequired,
   isValidUploadFilename,
   issueAdminToken,
   needsAdminSetup,
@@ -150,6 +151,7 @@ export function createApiApp(): express.Express {
       needsSetup: needsAdminSetup(),
       authenticated,
       envManaged: isEnvPasswordActive(),
+      envRequired: isEnvPasswordRequired(),
     });
   });
 
@@ -166,13 +168,23 @@ export function createApiApp(): express.Express {
       return;
     }
     const token = issueAdminToken();
-    res.json({ token, needsSetup: false, authenticated: true, envManaged: isEnvPasswordActive() });
+    res.json({
+      token,
+      needsSetup: false,
+      authenticated: true,
+      envManaged: isEnvPasswordActive(),
+      envRequired: false,
+    });
   });
 
   app.post('/api/admin/auth/login', (req, res) => {
     const ip = req.ip || 'unknown';
     if (!checkRateLimit(ip)) {
       res.status(429).json({ error: 'অতিরিক্ত চেষ্টা করা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।' });
+      return;
+    }
+    if (isEnvPasswordRequired()) {
+      res.status(503).json({ error: 'Vercel Environment Variables-এ ADMIN_PASSWORD সেট করা হয়নি।' });
       return;
     }
     if (needsAdminSetup()) {

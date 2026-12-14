@@ -51,4 +51,5 @@ export interface AuthStatusResponse {
   needsSetup: boolean;
   authenticated: boolean;
   envManaged: boolean;
+  envRequired?: boolean;
 }

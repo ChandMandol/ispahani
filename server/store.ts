@@ -46,7 +46,7 @@ const SESSION_SECRET =
       ? crypto
           .createHash('sha256')
           .update(
-            `${process.env.VERCEL_PROJECT_ID || process.env.VERCEL_URL || 'ispahani-2026'}:${process.env.ADMIN_PASSWORD || 'tournament'}`
+            `${process.env.VERCEL_PROJECT_ID || process.env.VERCEL_URL || 'vercel-runtime'}:${process.env.ADMIN_PASSWORD || ''}`
           )
           .digest('hex')
       : crypto.randomBytes(32).toString('hex');
@@ -225,8 +225,12 @@ export function isEnvPasswordActive(): boolean {
   return Boolean(process.env.ADMIN_PASSWORD && process.env.ADMIN_PASSWORD.trim().length > 0);
 }
 
+export function isEnvPasswordRequired(): boolean {
+  return Boolean(process.env.VERCEL) && !isEnvPasswordActive();
+}
+
 export function needsAdminSetup(): boolean {
-  if (isEnvPasswordActive()) return false;
+  if (isEnvPasswordActive() || isEnvPasswordRequired()) return false;
   const s = loadState();
   return !s.adminPasswordHash;
 }
@@ -259,6 +263,12 @@ function verifyConstantTimeString(a: string, b: string): boolean {
 }
 
 export function claimAdminPassword(password: string): { ok: boolean; error?: string } {
+  if (isEnvPasswordRequired()) {
+    return {
+      ok: false,
+      error: 'Vercel Environment Variables-এ ADMIN_PASSWORD সেট করে তারপর লগইন করুন।',
+    };
+  }
   if (isEnvPasswordActive()) {
     return { ok: false, error: 'অ্যাডমিন পাসওয়ার্ড ইতিমধ্যে সার্ভার কনফিগারেশনে সেট করা আছে।' };
   }
