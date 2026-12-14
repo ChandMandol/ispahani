@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import type {
   MatchRecord,
@@ -30,14 +31,25 @@ interface StoredData {
   updatedAt: string;
 }
 
-const DATA_DIR = path.resolve(process.cwd(), 'data');
+const DATA_DIR = process.env.DATA_DIR?.trim()
+  ? path.resolve(process.env.DATA_DIR.trim())
+  : process.env.VERCEL
+    ? path.join(os.tmpdir(), 'ispahani-tournament-data')
+    : path.resolve(process.cwd(), 'data');
 const DATA_FILE = path.join(DATA_DIR, 'tournament.json');
 export const UPLOADS_DIR = path.join(DATA_DIR, 'uploads');
 
 const SESSION_SECRET =
   process.env.SESSION_SECRET && process.env.SESSION_SECRET.trim().length >= 16
     ? process.env.SESSION_SECRET.trim()
-    : crypto.randomBytes(32).toString('hex');
+    : process.env.VERCEL
+      ? crypto
+          .createHash('sha256')
+          .update(
+            `${process.env.VERCEL_PROJECT_ID || process.env.VERCEL_URL || 'ispahani-2026'}:${process.env.ADMIN_PASSWORD || 'tournament'}`
+          )
+          .digest('hex')
+      : crypto.randomBytes(32).toString('hex');
 
 const TOKEN_TTL_MS = 12 * 60 * 60 * 1000;
 const revokedTokens = new Map<string, number>();
