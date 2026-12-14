@@ -1,0 +1,6 @@
+{
+  "name": "ইস্পাহানি-প্রথম আলো আন্তঃবিশ্ববিদ্যালয় ফুটবল টুর্নামেন্ট-২০২৬",
+  "description": "আন্তঃবিশ্ববিদ্যালয় ফুটবল টুর্নামেন্ট-২০২৬ লাইভ নকআউট ব্র্যাকেট, খেলার সূচি এবং অ্যাডমিন ড্যাশবোর্ড।",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,769 @@
+import { useEffect, useMemo, useState } from 'react';
+import type { PublicTournamentState, TeamInfo } from '../types/tournament.ts';
+import {
+  MATCH_DEFS,
+  ROUND_META,
+  buildScheduleMap,
+  getWinnerIndex,
+  getWinnerTeamId,
+  isValidScore,
+  resolveMatchTeams,
+  toBn,
+  type RoundKey,
+} from '../utils/bracket.ts';
+
+function TeamAvatar({
+  team,
+  fromMatchNo,
+}: {
+  team: TeamInfo | null;
+  fromMatchNo?: number;
+}) {
+  if (!team) {
+    return <span className="pub-av">?</span>;
+  }
+  if (team.logo) {
+    return (
+      <span className="pub-av lg">
+        <img
+          src={`/api/uploads/${team.logo}`}
+          alt={team.name}
+          referrerPolicy="no-referrer"
+        />
+      </span>
+    );
+  }
+  return (
+    <span
+      className="pub-av"
+      style={{
+        background: `linear-gradient(135deg, hsl(${team.hue} 85% 62%), hsl(${team.hue + 40} 80% 42%))`,
+      }}
+      aria-label={fromMatchNo ? `বিজয়ী ম্যাচ ${toBn(fromMatchNo)}` : team.name}
+    >
+      {team.short}
+    </span>
+  );
+}
+
+function MatchCard({
+  matchNo,
+  state,
+  scheduleMap,
+  variant = 'default',
+}: {
+  matchNo: number;
+  state: PublicTournamentState;
+  scheduleMap: Record<number, { dateShort: string; date: string; time: string }>;
+  variant?: 'default' | 'semi' | 'final';
+}) {
+  const [teamAId, teamBId] = resolveMatchTeams(matchNo, state.matches);
+  const teamA = teamAId ? state.teams[teamAId] ?? null : null;
+  const teamB = teamBId ? state.teams[teamBId] ?? null : null;
+  const rec = state.matches[matchNo];
+  const winnerIdx = getWinnerIndex(matchNo, state.matches);
+  const done = Boolean(rec?.done) && winnerIdx !== null;
+  const hasScore = isValidScore(rec?.sa) && isValidScore(rec?.sb);
+  const isLive = hasScore && !done;
+
+  const sched = scheduleMap[matchNo];
+  const def = MATCH_DEFS[matchNo];
+  const fromA = typeof def[0] === 'string' ? undefined : def[0].w;
+  const fromB = typeof def[1] === 'string' ? undefined : def[1].w;
+
+  const rowClass = (idx: 0 | 1) => {
+    if (done) return winnerIdx === idx ? 'win' : 'lose';
+    if (hasScore) return 'live';
+    return '';
+  };
+
+  const label = matchNo === 49 ? 'ফাইনাল · ম্যাচ ৪৯' : `ম্যাচ ${toBn(matchNo)}`;
+  const cardClasses = [
+    'pub-m',
+    variant === 'semi' ? 'pub-semi' : '',
+    variant === 'final' ? 'pub-fin' : '',
+    isLive ? 'livec' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  const hasPen =
+    hasScore &&
+    rec!.sa === rec!.sb &&
+    isValidScore(rec?.pa) &&
+    isValidScore(rec?.pb);
+  const penWinnerTeam =
+    done && hasPen && winnerIdx !== null ? (winnerIdx === 0 ? teamA : teamB) : null;
+
+  return (
+    <div className={cardClasses}>
+      <div className="pub-meta">
+        {sched ? (
+          <>
+            <b>{sched.dateShort}</b>, {sched.time}
+          </>
+        ) : done ? (
+          'ম্যাচ সম্পন্ন'
+        ) : (
+          'সময় শীঘ্রই জানানো হবে'
+        )}
+      </div>
+
+      <div className={`pub-t ${teamA ? rowClass(0) : 'w'}`}>
+        <TeamAvatar team={teamA} fromMatchNo={fromA} />
+        <span className="nm">
+          {teamA ? teamA.name : `বিজয়ী, ম্যাচ ${toBn(fromA ?? '')}`}
+        </span>
+        {teamA && isValidScore(rec?.sa) && (
+          <span className="pub-sc">
+            {toBn(rec.sa)}
+            {hasPen ? `(${toBn(rec!.pa!)})` : ''}
+          </span>
+        )}
+      </div>
+
+      <div className="pub-num">
+        <span>{label}</span>
+        {done && <span className="fn">✓ শেষ</span>}
+        {!done && hasScore && (
+          <span className="lv">
+            <i className="pub-dot" />
+            লাইভ
+          </span>
+        )}
+      </div>
+
+      <div className={`pub-t ${teamB ? rowClass(1) : 'w'}`}>
+        <TeamAvatar team={teamB} fromMatchNo={fromB} />
+        <span className="nm">
+          {teamB ? teamB.name : `বিজয়ী, ম্যাচ ${toBn(fromB ?? '')}`}
+        </span>
+        {teamB && isValidScore(rec?.sb) && (
+          <span className="pub-sc">
+            {toBn(rec.sb)}
+            {hasPen ? `(${toBn(rec!.pb!)})` : ''}
+          </span>
+        )}
+      </div>
+
+      {penWinnerTeam && (
+        <div className="text-[11px] font-semibold text-[#ffcf4a] text-center pt-1 px-1.5 truncate">
+          পেনাল্টি: {penWinnerTeam.name} জয়ী
+        </div>
+      )}
+    </div>
+  );
+}
+
+function TrophySvg({
+  trophyId,
+  compact = false,
+}: {
+  trophyId?: string | null;
+  compact?: boolean;
+}) {
+  const [imgFailed, setImgFailed] = useState(false);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [trophyId]);
+
+  if (trophyId && !imgFailed) {
+    return (
+      <div className="pub-cupwrap" style={compact ? { marginBottom: 4 } : undefined}>
+        <img
+          src={`/api/uploads/${trophyId}`}
+          alt="চ্যাম্পিয়নশিপ ট্রফি"
+          referrerPolicy="no-referrer"
+          onError={() => setImgFailed(true)}
+          className="pub-cup object-contain drop-shadow-[0_12px_28px_rgba(255,207,74,0.35)]"
+          style={compact ? { width: 96, height: 118, margin: '0 auto' } : undefined}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="pub-cupwrap" style={compact ? { marginBottom: 4 } : undefined}>
+      <svg
+        className="pub-cup"
+        style={compact ? { width: 88, height: 110, margin: '0 auto' } : undefined}
+        viewBox="0 0 120 150"
+        aria-label="ট্রফি"
+      >
+        <defs>
+          <linearGradient id="cupGold" x1="0" x2="1">
+            <stop offset="0" stopColor="#c8921c" />
+            <stop offset=".5" stopColor="#fff0a8" />
+            <stop offset="1" stopColor="#c8921c" />
+          </linearGradient>
+        </defs>
+        <path
+          d="M30 14h60v34c0 24-14 40-30 40S30 72 30 48z"
+          fill="url(#cupGold)"
+        />
+        <path
+          d="M30 22H12c0 22 8 34 22 38M90 22h18c0 22-8 34-22 38"
+          fill="none"
+          stroke="url(#cupGold)"
+          strokeWidth="7"
+          strokeLinecap="round"
+        />
+        <rect x="54" y="86" width="12" height="28" fill="url(#cupGold)" />
+        <path d="M34 114h52l6 22H28z" fill="url(#cupGold)" />
+        <rect x="24" y="134" width="72" height="10" rx="3" fill="#9a6f12" />
+      </svg>
+    </div>
+  );
+}
+
+const MOBILE_ROUNDS: { key: RoundKey; label: string; matches: number[] }[] = [
+  { key: 'group', label: 'গ্রুপ স্টেজ', matches: [39, 40, 41, 42] },
+  { key: 'quarter', label: 'কোয়ার্টার', matches: [43, 44, 45, 46] },
+  { key: 'semi', label: 'সেমিফাইনাল', matches: [47, 48] },
+  { key: 'final', label: 'ফাইনাল', matches: [49] },
+];
+
+export default function PublicTournament({
+  initialState,
+}: {
+  initialState: PublicTournamentState | null;
+}) {
+  const [state, setState] = useState<PublicTournamentState | null>(initialState);
+  const [mobileRound, setMobileRound] = useState<RoundKey>('group');
+  const [mobileFullView, setMobileFullView] = useState(false);
+  const [bannerLoadFailed, setBannerLoadFailed] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/tournament', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: PublicTournamentState | null) => {
+        if (active && data) setState(data);
+      })
+      .catch(() => {
+        // SSE will sync when available
+      });
+
+    const es = new EventSource('/api/events');
+    es.addEventListener('tournament', (ev) => {
+      try {
+        const parsed = JSON.parse((ev as MessageEvent).data) as PublicTournamentState;
+        if (active) setState(parsed);
+      } catch {
+        // ignore malformed frame
+      }
+    });
+
+    return () => {
+      active = false;
+      es.close();
+    };
+  }, []);
+
+  const scheduleMap = useMemo(
+    () => (state ? buildScheduleMap(state.schedule) : {}),
+    [state]
+  );
+
+  const bannerSrc = state?.bannerId
+    ? `/api/uploads/${state.bannerId}`
+    : '/assets/aistudio/1794202427_cb821813.png';
+
+  useEffect(() => {
+    setBannerLoadFailed(false);
+  }, [bannerSrc]);
+
+  if (!state) {
+    return (
+      <div className="min-h-screen flex items-center justify-center px-4 text-center">
+        <div className="space-y-3">
+          <div className="w-10 h-10 rounded-full border-2 border-cyan-400/40 border-t-cyan-300 animate-spin mx-auto" />
+          <p className="text-sm text-[#8d97c4]">টুর্নামেন্টের তথ্য লোড হচ্ছে…</p>
+        </div>
+      </div>
+    );
+  }
+
+  const championId = getWinnerTeamId(49, state.matches);
+  const championTeam = championId ? state.teams[championId] ?? null : null;
+
+  const activeMobileGroup =
+    MOBILE_ROUNDS.find((r) => r.key === mobileRound) ?? MOBILE_ROUNDS[0];
+
+  return (
+    <div className="min-h-screen">
+      {/* Formal Sticky Navbar */}
+      <header className="sticky top-0 z-40 w-full bg-[#060a1a]/88 backdrop-blur-md border-b border-white/10">
+        <div className="max-w-[1160px] mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <div className="h-9 sm:h-11 px-2 py-1 rounded-lg bg-white border border-white/20 shadow-sm shrink-0 flex items-center justify-center">
+              <img
+                src={
+                  state.logoId
+                    ? `/api/uploads/${state.logoId}`
+                    : '/assets/aistudio/1794202427_cb821813.png'
+                }
+                alt={`${state.settings.titleLine1} ${state.settings.titleLine2}`}
+                className="h-full w-auto object-contain"
+                referrerPolicy="no-referrer"
+              />
+            </div>
+            <span className="font-bangla-display text-sm sm:text-base font-bold text-white tracking-wide truncate">
+              {state.settings.titleLine1} {state.settings.titleLine2}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm text-slate-300/85 whitespace-nowrap shrink-0">
+            <span>চতুর্থ আসর</span>
+            <span aria-hidden="true">·</span>
+            <span>২০২৬</span>
+          </div>
+        </div>
+      </header>
+
+      {/* Unified Formal Hero Showcase */}
+      <section
+        className="max-w-[1160px] mx-auto px-4 sm:px-6 pt-5 sm:pt-6"
+        aria-label="টুর্নামেন্ট শিরোনাম ও সংক্ষিপ্ত চিত্র"
+      >
+        {state.bannerId ? (
+          <div className="space-y-4">
+            <div className="space-y-1">
+              <div className="text-xs sm:text-sm font-medium text-[#ffcf4a]">
+                {state.settings.subtitle}
+              </div>
+              <h1 className="font-bangla-display text-2xl sm:text-3xl lg:text-4xl font-extrabold text-white leading-tight text-balance">
+                {state.settings.titleLine1} {state.settings.titleLine2}
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-300">
+                ভেন্যু: {state.settings.venue}
+              </p>
+            </div>
+
+            <div className="relative aspect-[16/9] sm:aspect-[8/3] rounded-2xl overflow-hidden border border-white/12 bg-[#0b122c] shadow-[0_24px_60px_rgba(0,0,0,0.45)]">
+              {!bannerLoadFailed ? (
+                <img
+                  key={bannerSrc}
+                  src={bannerSrc}
+                  alt={`${state.settings.titleLine1} ${state.settings.titleLine2}`}
+                  className="w-full h-full object-cover"
+                  referrerPolicy="no-referrer"
+                  onError={() => setBannerLoadFailed(true)}
+                />
+              ) : (
+                <div
+                  className="w-full h-full"
+                  style={{
+                    background:
+                      'radial-gradient(circle at 20% 25%, rgba(124,92,255,0.45), transparent 55%), linear-gradient(135deg, #0b122c 0%, #060a1a 100%)',
+                  }}
+                />
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-3.5">
+            <div className="relative w-full aspect-[8/3] rounded-2xl overflow-hidden border border-white/15 bg-white shadow-[0_24px_60px_rgba(0,0,0,0.45)] flex items-center justify-center p-2.5 sm:p-5 lg:p-7">
+              {!bannerLoadFailed ? (
+                <img
+                  key={bannerSrc}
+                  src={bannerSrc}
+                  width={1600}
+                  height={600}
+                  alt={`${state.settings.titleLine1} ${state.settings.titleLine2}`}
+                  className="w-full h-full object-contain"
+                  referrerPolicy="no-referrer"
+                  onError={() => setBannerLoadFailed(true)}
+                />
+              ) : (
+                <div className="w-full h-full flex flex-col items-center justify-center text-center bg-[#0b122c] rounded-xl p-4">
+                  <h1 className="font-bangla-display text-xl sm:text-3xl font-extrabold text-white">
+                    {state.settings.titleLine1} {state.settings.titleLine2}
+                  </h1>
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 px-1 text-xs sm:text-sm">
+              <div className="font-medium text-[#ffcf4a]">
+                {state.settings.subtitle}
+              </div>
+              <div className="text-slate-300/90">
+                চূড়ান্ত পর্ব: ঢাকা ({state.settings.venue}) · জাতীয় স্টেডিয়াম, ঢাকা
+              </div>
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* Mobile Champion Banner (if crowned) */}
+      {championTeam && (
+        <div className="lg:hidden max-w-md mx-auto px-4 mt-5">
+          <div className="pub-champ shadow-lg">
+            🏆 চ্যাম্পিয়ন: {championTeam.name}
+          </div>
+        </div>
+      )}
+
+      {/* Mobile View Mode Bar (< 1024px) */}
+      <div className="lg:hidden max-w-xl mx-auto px-4 mt-5">
+        <div className="flex items-center justify-between gap-2 mb-3">
+          <span className="text-xs text-[#8d97c4]">
+            {mobileFullView
+              ? 'ডানে-বামে স্ক্রল করে পুরো ব্র্যাকেট দেখুন'
+              : 'রাউন্ড বেছে ম্যাচ দেখুন'}
+          </span>
+          <button
+            type="button"
+            onClick={() => setMobileFullView((v) => !v)}
+            className="min-h-[40px] px-3.5 py-1.5 rounded-full text-xs font-semibold border border-white/15 bg-white/[0.06] text-[#f3f5ff] hover:border-white/30 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            {mobileFullView ? 'রাউন্ড অনুযায়ী দেখুন' : 'সম্পূর্ণ ব্র্যাকেট দেখুন'}
+          </button>
+        </div>
+
+        {!mobileFullView && (
+          <div>
+            <div
+              role="tablist"
+              aria-label="টুর্নামেন্ট রাউন্ড"
+              className="grid grid-cols-4 gap-1.5 p-1 rounded-2xl bg-white/[0.05] border border-white/10"
+            >
+              {MOBILE_ROUNDS.map((round) => {
+                const active = round.key === mobileRound;
+                return (
+                  <button
+                    key={round.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setMobileRound(round.key)}
+                    className={`min-h-[44px] px-1.5 py-2 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                      active
+                        ? 'bg-gradient-to-r from-[#7c5cff] to-[#ff4fa3] text-white shadow-md'
+                        : 'text-[#8d97c4] hover:text-white'
+                    }`}
+                  >
+                    {round.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="mt-4 space-y-3.5">
+              {mobileRound === 'final' && (
+                <div className="flex flex-col items-center pt-1 pb-2">
+                  <TrophySvg trophyId={state.trophyId} compact />
+                </div>
+              )}
+              {activeMobileGroup.matches.map((matchNo) => {
+                const meta = ROUND_META[matchNo];
+                const variant =
+                  meta.key === 'final'
+                    ? 'final'
+                    : meta.key === 'semi'
+                      ? 'semi'
+                      : 'default';
+                return (
+                  <MatchCard
+                    key={matchNo}
+                    matchNo={matchNo}
+                    state={state}
+                    scheduleMap={scheduleMap}
+                    variant={variant}
+                  />
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Desktop Symmetrical Bracket (and Mobile when Full Bracket is toggled on) */}
+      <div className={mobileFullView ? 'block' : 'hidden lg:block'}>
+        <div className="pub-scroll">
+          <div className="pub-bracket">
+            {/* Left Group Stage */}
+            <div className="pub-col">
+              <div className="pub-rl">
+                <b>গ্রুপ স্টেজ</b>
+              </div>
+              <MatchCard matchNo={41} state={state} scheduleMap={scheduleMap} />
+              <MatchCard matchNo={40} state={state} scheduleMap={scheduleMap} />
+            </div>
+
+            <div className="pub-gap">
+              <i className="h" style={{ top: '25%' }} />
+              <i className="h" style={{ top: '75%' }} />
+            </div>
+
+            {/* Left Quarter Finals */}
+            <div className="pub-col">
+              <div className="pub-rl">
+                <b>কোয়ার্টার ফাইনাল</b>
+              </div>
+              <MatchCard matchNo={44} state={state} scheduleMap={scheduleMap} />
+              <MatchCard matchNo={45} state={state} scheduleMap={scheduleMap} />
+            </div>
+
+            <div className="pub-gap">
+              <i
+                className="el"
+                style={{
+                  top: '25%',
+                  height: '25%',
+                  left: 0,
+                  width: '50%',
+                  borderWidth: '2px 2px 0 0',
+                  borderRadius: '0 14px 0 0',
+                }}
+              />
+              <i
+                className="el"
+                style={{
+                  top: '50%',
+                  height: '25%',
+                  left: 0,
+                  width: '50%',
+                  borderWidth: '0 2px 2px 0',
+                  borderRadius: '0 0 14px 0',
+                }}
+              />
+              <i className="h" style={{ top: '50%', left: '50%' }} />
+            </div>
+
+            {/* Left Semi Final */}
+            <div className="pub-col c pub-semi">
+              <div className="pub-rl">
+                <b>সেমিফাইনাল</b>
+              </div>
+              <MatchCard
+                matchNo={47}
+                state={state}
+                scheduleMap={scheduleMap}
+                variant="semi"
+              />
+            </div>
+
+            <div className="pub-gap">
+              <i className="h hi" style={{ top: '50%' }} />
+            </div>
+
+            {/* Final + Trophy */}
+            <div className="pub-col c mid">
+              <div className="pub-rl">
+                <b>ফাইনাল</b>
+              </div>
+              <TrophySvg trophyId={state.trophyId} />
+              {championTeam && (
+                <div className="pub-champ">🏆 চ্যাম্পিয়ন: {championTeam.name}</div>
+              )}
+              <MatchCard
+                matchNo={49}
+                state={state}
+                scheduleMap={scheduleMap}
+                variant="final"
+              />
+            </div>
+
+            <div className="pub-gap">
+              <i className="h hi" style={{ top: '50%' }} />
+            </div>
+
+            {/* Right Semi Final */}
+            <div className="pub-col c pub-semi">
+              <div className="pub-rl">
+                <b>সেমিফাইনাল</b>
+              </div>
+              <MatchCard
+                matchNo={48}
+                state={state}
+                scheduleMap={scheduleMap}
+                variant="semi"
+              />
+            </div>
+
+            <div className="pub-gap">
+              <i
+                className="el"
+                style={{
+                  top: '25%',
+                  height: '25%',
+                  right: 0,
+                  width: '50%',
+                  borderWidth: '2px 0 0 2px',
+                  borderRadius: '14px 0 0 0',
+                }}
+              />
+              <i
+                className="el"
+                style={{
+                  top: '50%',
+                  height: '25%',
+                  right: 0,
+                  width: '50%',
+                  borderWidth: '0 0 2px 2px',
+                  borderRadius: '0 0 0 14px',
+                }}
+              />
+              <i className="h" style={{ top: '50%', left: 0, right: '50%' }} />
+            </div>
+
+            {/* Right Quarter Finals */}
+            <div className="pub-col">
+              <div className="pub-rl">
+                <b>কোয়ার্টার ফাইনাল</b>
+              </div>
+              <MatchCard matchNo={43} state={state} scheduleMap={scheduleMap} />
+              <MatchCard matchNo={46} state={state} scheduleMap={scheduleMap} />
+            </div>
+
+            <div className="pub-gap">
+              <i className="h" style={{ top: '25%' }} />
+              <i className="h" style={{ top: '75%' }} />
+            </div>
+
+            {/* Right Group Stage */}
+            <div className="pub-col">
+              <div className="pub-rl">
+                <b>গ্রুপ স্টেজ</b>
+              </div>
+              <MatchCard matchNo={42} state={state} scheduleMap={scheduleMap} />
+              <MatchCard matchNo={39} state={state} scheduleMap={scheduleMap} />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Match Schedule */}
+      <section className="pub-schw mt-6 lg:mt-0">
+        <h2 className="pub-sch-h">খেলার সূচি</h2>
+        <div className="pub-sch">
+          {state.schedule.map((day) => (
+            <div className="pub-day" key={day.id}>
+              <h3>{day.date}</h3>
+              <div className="wk">{day.weekday}</div>
+              {day.matches.map((slot) => {
+                const resolved = resolveMatchTeams(slot.matchNo, state.matches);
+                const def = MATCH_DEFS[slot.matchNo];
+                const rec = state.matches[slot.matchNo];
+                const wi = getWinnerIndex(slot.matchNo, state.matches);
+                const hasSc = isValidScore(rec?.sa) && isValidScore(rec?.sb);
+                const teamName = (idx: 0 | 1) => {
+                  const id = resolved[idx];
+                  if (id && state.teams[id]) return state.teams[id].name;
+                  const src = def[idx];
+                  return typeof src === 'string'
+                    ? src
+                    : `বিজয়ী, ম্যাচ ${toBn(src.w)}`;
+                };
+                const hasPen =
+                  hasSc &&
+                  rec!.sa === rec!.sb &&
+                  isValidScore(rec?.pa) &&
+                  isValidScore(rec?.pb);
+                const scoreText = hasSc
+                  ? hasPen
+                    ? ` (${toBn(rec.sa!)}(${toBn(rec.pa!)})–${toBn(rec.sb!)}(${toBn(rec.pb!)}))`
+                    : ` (${toBn(rec.sa!)}–${toBn(rec.sb!)})`
+                  : '';
+                const penText =
+                  rec?.done && hasPen && wi !== null
+                    ? ` · পেনাল্টি: ${teamName(wi)} জয়ী`
+                    : '';
+                const statusText =
+                  rec?.done && wi !== null ? ' ✓ শেষ' : hasSc ? ' ● লাইভ' : '';
+
+                return (
+                  <div className="r" key={`${day.id}-${slot.matchNo}`}>
+                    <span className="no">ম্যাচ {toBn(slot.matchNo)}</span>
+                    <span>
+                      {teamName(0)} বনাম {teamName(1)}
+                      {scoreText}
+                      {penText}
+                      {statusText}
+                      <small>
+                        {slot.time}
+                        {slot.stage ? ` · ${slot.stage}` : ''}
+                        {' · '}
+                        {slot.venue || state.settings.venue}
+                      </small>
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Official Tournament Overview */}
+      <section
+        className="max-w-[1000px] mx-auto px-4 sm:px-5 pb-8"
+        aria-label="টুর্নামেন্ট পরিচিতি"
+      >
+        <div className="rounded-2xl border border-white/12 bg-white/[0.04] backdrop-blur-md p-5 sm:p-8 shadow-[0_14px_40px_rgba(0,0,0,0.28)] space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-white/10 pb-4">
+            <div>
+              <div className="text-xs sm:text-sm font-medium text-[#ffcf4a] mb-1">
+                টুর্নামেন্ট পরিচিতি · চতুর্থ আসর
+              </div>
+              <h2 className="font-bangla-display text-xl sm:text-2xl font-bold text-white leading-snug">
+                ইস্পাহানি-প্রথম আলো আন্তবিশ্ববিদ্যালয় ফুটবল টুর্নামেন্ট-২০২৬
+              </h2>
+            </div>
+            <div className="text-xs sm:text-sm text-slate-300/85 shrink-0">
+              মোট ৫০টি বিশ্ববিদ্যালয় · ৪টি অঞ্চল · ৮টি গ্রুপ
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 md:gap-8 text-sm sm:text-[15px] text-slate-200/90 leading-[1.85] text-pretty">
+            <p>
+              বিশ্ববিদ্যালয়ের শিক্ষার্থীদের নিয়ে চতুর্থবারের মতো আয়োজিত হচ্ছে ‘ইস্পাহানি–প্রথম আলো আন্তবিশ্ববিদ্যালয় ফুটবল টুর্নামেন্ট–২০২৬’। নকআউট পদ্ধতির এবারের টুর্নামেন্টে ঢাকার ৩২টি, চট্টগ্রামের ১০টি এবং রাজশাহী ও খুলনার ৪টি করে মোট ৫০টি বিশ্ববিদ্যালয়ের ফুটবল দল অংশ নিচ্ছে। দেশের চারটি অঞ্চলকে মোট আটটি গ্রুপে ভাগ করে ফুটবল টুর্নামেন্টটি অনুষ্ঠিত হবে। প্রতিটি গ্রুপের চ্যাম্পিয়ন দল নিয়ে ঢাকায় হবে প্রতিযোগিতার চূড়ান্ত পর্ব।
+            </p>
+            <p>
+              প্রথম আলোর আয়োজনে ও ইস্পাহানি গ্রুপের পৃষ্ঠপোষকতায় ২০২৩ সালে প্রথমবার অনুষ্ঠিত টুর্নামেন্টে ঢাকার ২১টি, চট্টগ্রামের ৮টি ও কুমিল্লার ৩টি বিশ্ববিদ্যালয়সহ মোট ৩২টি দল অংশ নেয়। ২০২৪ সালে দ্বিতীয়বারের টুর্নামেন্টে ঢাকার ২৪টি, চট্টগ্রামের ১০টি এবং খুলনা ও রাজশাহীর ৪টি করে মোট ৪২টি বিশ্ববিদ্যালয়ের ফুটবল দল অংশগ্রহণ করে। গত বছর তৃতীয়বারের টুর্নামেন্টে ঢাকার ২৮টি, চট্টগ্রামের ১০টি এবং খুলনা ও রাজশাহীর ৪টি করে মোট ৪৬টি বিশ্ববিদ্যালয়ের ফুটবল দল অংশগ্রহণ করে। আয়োজনটির সহযোগিতায় থাকছে বাংলাদেশ ফুটবল ফেডারেশন (বাফুফে) ও প্রচার সহযোগী এটিএন বাংলা।
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 pt-5 border-t border-white/10 text-xs sm:text-sm">
+            <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
+              <div className="font-semibold text-[#ffcf4a] mb-1.5">
+                ২০২৬ আসরের অঞ্চলভিত্তিক দল
+              </div>
+              <div className="text-slate-200/90 leading-relaxed">
+                ঢাকা ৩২টি · চট্টগ্রাম ১০টি · রাজশাহী ৪টি · খুলনা ৪টি — মোট ৫০টি বিশ্ববিদ্যালয় (৮টি গ্রুপ)।
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
+              <div className="font-semibold text-[#22d3ee] mb-1.5">
+                পূর্ববর্তী আসরসমূহ
+              </div>
+              <div className="text-slate-200/90 leading-relaxed">
+                ২০২৩ (১ম): ৩২ দল · ২০২৪ (২য়): ৪২ দল · ২০২৫ (৩য়): ৪৬ দল · ২০২৬ (৪র্থ): ৫০ দল।
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
+              <div className="font-semibold text-[#b6ff3b] mb-1.5">
+                আয়োজন ও সহযোগী
+              </div>
+              <div className="text-slate-200/90 leading-relaxed">
+                আয়োজনে প্রথম আলো · পৃষ্ঠপোষক ইস্পাহানি গ্রুপ · সহযোগিতায় বাফুফে · প্রচার সহযোগী এটিএন বাংলা।
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Legend */}
+      <div className="pub-legend">
+        <span>গ্রুপ স্টেজ ও কোয়ার্টার ফাইনাল</span>
+        <span>সেমিফাইনাল</span>
+        <span>ফাইনাল</span>
+      </div>
+    </div>
+  );
+}
