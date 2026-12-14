@@ -1072,9 +1072,6 @@ export default function PublicTournament({
               <div className="font-bangla-display text-sm font-bold text-white truncate">
                 {state.settings.titleLine1} {state.settings.titleLine2}
               </div>
-              <div className="text-xs text-[#8d97c4] truncate">
-                চতুর্থ আসর · ভেন্যু: {state.settings.venue}
-              </div>
             </div>
           </div>
 
