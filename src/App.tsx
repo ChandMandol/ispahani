@@ -10,7 +10,7 @@ import type { PublicTournamentState } from './types/tournament.ts';
 
 function isAdminPath(pathname: string): boolean {
   const clean = pathname.replace(/\/+$/, '') || '/';
-  return clean === '/admin' || clean === '/backend';
+  return clean === '/adminss';
 }
 
 export default function App() {

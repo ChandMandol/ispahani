@@ -708,7 +708,7 @@ export default function AdminDashboard({
 
   const handleTeamLogoUpload = async (id: string, dataUrl: string) => {
     try {
-      const updated = (await apiCall(`/api/admin/logos/${id}`, {
+      const updated = (await apiCall(`/api/admin/teams/${id}/logo`, {
         method: 'POST',
         body: JSON.stringify({ dataUrl }),
       })) as PublicTournamentState;
@@ -721,7 +721,7 @@ export default function AdminDashboard({
 
   const handleTeamLogoRemove = async (id: string) => {
     try {
-      const updated = (await apiCall(`/api/admin/logos/${id}`, {
+      const updated = (await apiCall(`/api/admin/teams/${id}/logo`, {
         method: 'DELETE',
       })) as PublicTournamentState;
       setState(updated);

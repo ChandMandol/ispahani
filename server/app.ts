@@ -76,6 +76,19 @@ function broadcastState(state: PublicTournamentState): void {
   }
 }
 
+type StateMutationResult =
+  | { ok: true; state: PublicTournamentState }
+  | { ok: false; error: string };
+
+function sendMutationResult(res: express.Response, result: StateMutationResult): void {
+  if ('error' in result) {
+    res.status(400).json({ error: result.error });
+    return;
+  }
+  broadcastState(result.state);
+  res.json(result.state);
+}
+
 function extractBearerToken(req: express.Request): string | undefined {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) return undefined;
@@ -270,13 +283,7 @@ export function createApiApp(): express.Express {
     const matchNo = Number(req.params.no);
     const body = req.body;
     if (body === null || body?.reset === true) {
-      const result = updateMatchRecord(matchNo, null);
-      if (!result.ok) {
-        res.status(400).json({ error: result.error });
-        return;
-      }
-      broadcastState(result.state);
-      res.json(result.state);
+      sendMutationResult(res, updateMatchRecord(matchNo, null));
       return;
     }
 
@@ -287,13 +294,7 @@ export function createApiApp(): express.Express {
     const done = Boolean(body?.done);
     const w = body?.w === 0 || body?.w === 1 ? body.w : null;
 
-    const result = updateMatchRecord(matchNo, { sa, sb, pa, pb, done, w });
-    if (!result.ok) {
-      res.status(400).json({ error: result.error });
-      return;
-    }
-    broadcastState(result.state);
-    res.json(result.state);
+    sendMutationResult(res, updateMatchRecord(matchNo, { sa, sb, pa, pb, done, w }));
   });
 
   app.post('/api/admin/reset-matches', requireAdmin, (_req, res) => {
@@ -303,49 +304,28 @@ export function createApiApp(): express.Express {
   });
 
   app.put('/api/admin/teams/:id', requireAdmin, (req, res) => {
-    const result = updateTeamInfo(req.params.id, {
-      name: req.body?.name,
-      short: req.body?.short,
-      hue: typeof req.body?.hue === 'number' ? req.body.hue : undefined,
-    });
-    if (!result.ok) {
-      res.status(400).json({ error: result.error });
-      return;
-    }
-    broadcastState(result.state);
-    res.json(result.state);
+    sendMutationResult(
+      res,
+      updateTeamInfo(req.params.id, {
+        name: req.body?.name,
+        short: req.body?.short,
+        hue: typeof req.body?.hue === 'number' ? req.body.hue : undefined,
+      })
+    );
   });
 
   app.post('/api/admin/teams/:id/logo', requireAdmin, (req, res) => {
     const dataUrl = typeof req.body?.dataUrl === 'string' ? req.body.dataUrl : '';
-    const result = setTeamLogo(req.params.id, dataUrl);
-    if (!result.ok) {
-      res.status(400).json({ error: result.error });
-      return;
-    }
-    broadcastState(result.state);
-    res.json(result.state);
+    sendMutationResult(res, setTeamLogo(req.params.id, dataUrl));
   });
 
   app.delete('/api/admin/teams/:id/logo', requireAdmin, (req, res) => {
-    const result = removeTeamLogo(req.params.id);
-    if (!result.ok) {
-      res.status(400).json({ error: result.error });
-      return;
-    }
-    broadcastState(result.state);
-    res.json(result.state);
+    sendMutationResult(res, removeTeamLogo(req.params.id));
   });
 
   app.post('/api/admin/banner', requireAdmin, (req, res) => {
     const dataUrl = typeof req.body?.dataUrl === 'string' ? req.body.dataUrl : '';
-    const result = setBannerImage(dataUrl);
-    if (!result.ok) {
-      res.status(400).json({ error: result.error });
-      return;
-    }
-    broadcastState(result.state);
-    res.json(result.state);
+    sendMutationResult(res, setBannerImage(dataUrl));
   });
 
   app.delete('/api/admin/banner', requireAdmin, (_req, res) => {
@@ -356,13 +336,7 @@ export function createApiApp(): express.Express {
 
   app.post('/api/admin/trophy', requireAdmin, (req, res) => {
     const dataUrl = typeof req.body?.dataUrl === 'string' ? req.body.dataUrl : '';
-    const result = setTrophyImage(dataUrl);
-    if (!result.ok) {
-      res.status(400).json({ error: result.error });
-      return;
-    }
-    broadcastState(result.state);
-    res.json(result.state);
+    sendMutationResult(res, setTrophyImage(dataUrl));
   });
 
   app.delete('/api/admin/trophy', requireAdmin, (_req, res) => {
@@ -373,13 +347,7 @@ export function createApiApp(): express.Express {
 
   app.post('/api/admin/logo', requireAdmin, (req, res) => {
     const dataUrl = typeof req.body?.dataUrl === 'string' ? req.body.dataUrl : '';
-    const result = setNavbarLogoImage(dataUrl);
-    if (!result.ok) {
-      res.status(400).json({ error: result.error });
-      return;
-    }
-    broadcastState(result.state);
-    res.json(result.state);
+    sendMutationResult(res, setNavbarLogoImage(dataUrl));
   });
 
   app.delete('/api/admin/logo', requireAdmin, (_req, res) => {
@@ -389,16 +357,13 @@ export function createApiApp(): express.Express {
   });
 
   app.put('/api/admin/settings', requireAdmin, (req, res) => {
-    const result = updateTournamentSettingsAndSchedule({
-      settings: req.body?.settings,
-      schedule: req.body?.schedule,
-    });
-    if (!result.ok) {
-      res.status(400).json({ error: result.error });
-      return;
-    }
-    broadcastState(result.state);
-    res.json(result.state);
+    sendMutationResult(
+      res,
+      updateTournamentSettingsAndSchedule({
+        settings: req.body?.settings,
+        schedule: req.body?.schedule,
+      })
+    );
   });
 
   // Ensure SVG assets saved with a .png extension under /assets/aistudio render cleanly in <img>
