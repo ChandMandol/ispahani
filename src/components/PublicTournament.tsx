@@ -1052,6 +1052,41 @@ export default function PublicTournament({
         <span>ফাইনাল</span>
       </div>
 
+      {/* Footer */}
+      <footer className="mt-8 border-t border-white/10 bg-[#060a1a]/90 backdrop-blur-md">
+        <div className="max-w-[1160px] mx-auto px-4 sm:px-6 py-6 sm:py-7 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="h-9 px-2 py-1 rounded-lg bg-white border border-white/20 shadow-sm shrink-0 flex items-center justify-center">
+              <img
+                src={
+                  state.logoId
+                    ? getTeamLogoSrc(state.logoId)
+                    : '/assets/aistudio/1794202427_cb821813.png'
+                }
+                alt={`${state.settings.titleLine1} ${state.settings.titleLine2}`}
+                className="h-full w-auto object-contain"
+                referrerPolicy="no-referrer"
+              />
+            </div>
+            <div className="min-w-0">
+              <div className="font-bangla-display text-sm font-bold text-white truncate">
+                {state.settings.titleLine1} {state.settings.titleLine2}
+              </div>
+              <div className="text-xs text-[#8d97c4] truncate">
+                চতুর্থ আসর · ভেন্যু: {state.settings.venue}
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-1 text-xs text-slate-300/85">
+            <div>আয়োজনে প্রথম আলো · পৃষ্ঠপোষক ইস্পাহানি গ্রুপ · সহযোগিতায় বাফুফে</div>
+            <div className="text-[#8d97c4]">
+              © ২০২৬ {state.settings.titleLine1} {state.settings.titleLine2}
+            </div>
+          </div>
+        </div>
+      </footer>
+
       {/* Big GOAL / WINNER Celebration Overlay (4.5 seconds) */}
       <AnimatePresence>
         {celebration && (
