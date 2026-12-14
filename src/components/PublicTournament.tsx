@@ -251,6 +251,7 @@ export default function PublicTournament({
   const [liveUsers, setLiveUsers] = useState<number>(1);
   const [celebration, setCelebration] = useState<MatchCelebrationEvent | null>(null);
   const prevMatchesRef = useRef<Record<number, MatchRecord> | null>(null);
+  const lastUpdatedAtRef = useRef<string | null>(initialState?.updatedAt ?? null);
   const visitorIdRef = useRef<string>(
     typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
       ? crypto.randomUUID()
@@ -287,27 +288,56 @@ export default function PublicTournament({
 
   useEffect(() => {
     let active = true;
-    fetch('/api/tournament', { cache: 'no-store' })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data: PublicTournamentState | null) => {
-        if (active && data) setState(data);
-      })
-      .catch(() => {
-        // SSE will sync when available
-      });
+
+    const applyState = (next: PublicTournamentState | null) => {
+      if (!active || !next) return;
+      if (lastUpdatedAtRef.current && next.updatedAt === lastUpdatedAtRef.current) {
+        return;
+      }
+      lastUpdatedAtRef.current = next.updatedAt;
+      setState(next);
+    };
+
+    const fetchLatest = async () => {
+      try {
+        const res = await fetch('/api/tournament', { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = (await res.json()) as PublicTournamentState | null;
+        applyState(data);
+      } catch {
+        // SSE or next poll will sync when available
+      }
+    };
+
+    void fetchLatest();
 
     const es = new EventSource('/api/events');
     es.addEventListener('tournament', (ev) => {
       try {
         const parsed = JSON.parse((ev as MessageEvent).data) as PublicTournamentState;
-        if (active) setState(parsed);
+        applyState(parsed);
       } catch {
         // ignore malformed frame
       }
     });
 
+    const pollTimer = window.setInterval(() => {
+      if (document.visibilityState !== 'hidden') {
+        void fetchLatest();
+      }
+    }, 2000);
+
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        void fetchLatest();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisible);
+
     return () => {
       active = false;
+      window.clearInterval(pollTimer);
+      document.removeEventListener('visibilitychange', onVisible);
       es.close();
     };
   }, []);
