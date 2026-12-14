@@ -369,6 +369,18 @@ export default function PublicTournament({
   }, [bannerSrc]);
 
   useEffect(() => {
+    const iconLink = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+    if (!iconLink) return;
+    if (state?.logoId) {
+      iconLink.removeAttribute('type');
+      iconLink.href = `/api/uploads/${state.logoId}`;
+    } else {
+      iconLink.type = 'image/svg+xml';
+      iconLink.href = '/assets/aistudio/1794202427_cb821813.png';
+    }
+  }, [state?.logoId]);
+
+  useEffect(() => {
     if (!state) return;
     if (prevMatchesRef.current === null) {
       prevMatchesRef.current = state.matches;
