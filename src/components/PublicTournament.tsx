@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PublicTournamentState, TeamInfo } from '../types/tournament.ts';
 import {
   MATCH_DEFS,
@@ -231,8 +231,42 @@ export default function PublicTournament({
 }) {
   const [state, setState] = useState<PublicTournamentState | null>(initialState);
   const [mobileRound, setMobileRound] = useState<RoundKey>('group');
-  const [mobileFullView, setMobileFullView] = useState(false);
+  const [mobileFullView, setMobileFullView] = useState(true);
   const [bannerLoadFailed, setBannerLoadFailed] = useState(false);
+  const [liveUsers, setLiveUsers] = useState<number>(1);
+  const visitorIdRef = useRef<string>(
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `v-${Math.random().toString(36).slice(2)}-${Date.now().toString(36)}`
+  );
+  const bracketWrapRef = useRef<HTMLDivElement>(null);
+  const [bracketContainerWidth, setBracketContainerWidth] = useState<number>(() =>
+    typeof window !== 'undefined' ? window.innerWidth : 1200
+  );
+
+  useEffect(() => {
+    const updateWidth = () => {
+      const el = bracketWrapRef.current;
+      if (el && el.clientWidth > 0) {
+        setBracketContainerWidth(el.clientWidth);
+      } else {
+        setBracketContainerWidth(window.innerWidth);
+      }
+    };
+    updateWidth();
+    const ro =
+      typeof ResizeObserver !== 'undefined' && bracketWrapRef.current
+        ? new ResizeObserver(updateWidth)
+        : null;
+    if (ro && bracketWrapRef.current) {
+      ro.observe(bracketWrapRef.current);
+    }
+    window.addEventListener('resize', updateWidth);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', updateWidth);
+    };
+  }, [state, mobileFullView]);
 
   useEffect(() => {
     let active = true;
@@ -258,6 +292,53 @@ export default function PublicTournament({
     return () => {
       active = false;
       es.close();
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    const visitorId = visitorIdRef.current;
+
+    const pingPresence = async () => {
+      try {
+        const res = await fetch('/api/presence', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: visitorId }),
+          cache: 'no-store',
+        });
+        if (!res.ok) return;
+        const data = (await res.json()) as { count?: unknown };
+        if (active && typeof data?.count === 'number' && data.count >= 1) {
+          setLiveUsers(data.count);
+        }
+      } catch {
+        // retry on next 1-second tick
+      }
+    };
+
+    const sendLeaveBeacon = () => {
+      try {
+        if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+          navigator.sendBeacon(
+            '/api/presence/leave',
+            new Blob([JSON.stringify({ id: visitorId })], { type: 'application/json' })
+          );
+        }
+      } catch {
+        // ignore
+      }
+    };
+
+    void pingPresence();
+    const timer = window.setInterval(pingPresence, 1000);
+    window.addEventListener('pagehide', sendLeaveBeacon);
+
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      window.removeEventListener('pagehide', sendLeaveBeacon);
+      sendLeaveBeacon();
     };
   }, []);
 
@@ -314,10 +395,24 @@ export default function PublicTournament({
             </span>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm text-slate-300/85 whitespace-nowrap shrink-0">
-            <span>চতুর্থ আসর</span>
-            <span aria-hidden="true">·</span>
-            <span>২০২৬</span>
+          <div className="flex items-center gap-2 sm:gap-3 whitespace-nowrap shrink-0">
+            <span
+              className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-emerald-300 tabular-nums"
+              title="এই মুহূর্তে সাইটে সক্রিয় দর্শক"
+            >
+              <span
+                className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"
+                aria-hidden="true"
+              />
+              <span className="hidden sm:inline">লাইভ দর্শক:</span>
+              <span>{toBn(liveUsers)} জন</span>
+            </span>
+            <span aria-hidden="true" className="text-white/25 hidden sm:inline">
+              ·
+            </span>
+            <span className="hidden sm:inline text-xs sm:text-sm text-slate-300/85">
+              চতুর্থ আসর · ২০২৬
+            </span>
           </div>
         </div>
       </header>
@@ -407,12 +502,10 @@ export default function PublicTournament({
       )}
 
       {/* Mobile View Mode Bar (< 1024px) */}
-      <div className="lg:hidden max-w-xl mx-auto px-4 mt-5">
+      <div className="lg:hidden max-w-2xl mx-auto px-3 sm:px-4 mt-5">
         <div className="flex items-center justify-between gap-2 mb-3">
           <span className="text-xs text-[#8d97c4]">
-            {mobileFullView
-              ? 'ডানে-বামে স্ক্রল করে পুরো ব্র্যাকেট দেখুন'
-              : 'রাউন্ড বেছে ম্যাচ দেখুন'}
+            {mobileFullView ? 'সম্পূর্ণ নকআউট ব্র্যাকেট' : 'রাউন্ড বেছে ম্যাচ দেখুন'}
           </span>
           <button
             type="button"
@@ -480,8 +573,40 @@ export default function PublicTournament({
         )}
       </div>
 
-      {/* Desktop Symmetrical Bracket (and Mobile when Full Bracket is toggled on) */}
-      <div className={mobileFullView ? 'block' : 'hidden lg:block'}>
+      {/* Classic 7-Column Symmetrical Bracket (scales cleanly on mobile <768px, auto-fits 768px+) */}
+      <div
+        ref={bracketWrapRef}
+        className={mobileFullView ? 'block w-full overflow-hidden px-2 md:px-0' : 'hidden lg:block'}
+      >
+        {(() => {
+          const isScaledMobile =
+            mobileFullView && bracketContainerWidth > 0 && bracketContainerWidth < 768;
+          const mobileScale = isScaledMobile
+            ? Math.min(1, Math.max(0.25, (bracketContainerWidth - 16) / 1060))
+            : 1;
+          return (
+            <div
+              className={isScaledMobile ? 'pub-bracket-scaled relative mx-auto' : undefined}
+              style={
+                isScaledMobile
+                  ? {
+                      width: Math.floor(1060 * mobileScale),
+                      height: Math.ceil(636 * mobileScale),
+                    }
+                  : undefined
+              }
+            >
+              <div
+                style={
+                  isScaledMobile
+                    ? {
+                        width: 1060,
+                        transform: `scale(${mobileScale})`,
+                        transformOrigin: 'top left',
+                      }
+                    : undefined
+                }
+              >
         <div className="pub-scroll">
           <div className="pub-bracket">
             {/* Left Group Stage */}
@@ -634,6 +759,10 @@ export default function PublicTournament({
             </div>
           </div>
         </div>
+              </div>
+            </div>
+          );
+        })()}
       </div>
 
       {/* Match Schedule */}

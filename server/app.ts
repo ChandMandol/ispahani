@@ -52,6 +52,19 @@ function checkRateLimit(ip: string): boolean {
 // SSE live broadcast clients
 const sseClients = new Set<express.Response>();
 
+// Active live viewer presence tracking (TTL = 4s for 1s heartbeat intervals)
+const activeVisitors = new Map<string, number>();
+const VISITOR_TTL_MS = 4000;
+const VISITOR_ID_RE = /^[a-zA-Z0-9_-]{8,64}$/;
+
+function pruneVisitors(now: number): void {
+  for (const [id, lastSeen] of activeVisitors.entries()) {
+    if (now - lastSeen > VISITOR_TTL_MS) {
+      activeVisitors.delete(id);
+    }
+  }
+}
+
 function broadcastState(state: PublicTournamentState): void {
   const payload = `event: tournament\ndata: ${JSON.stringify(state)}\n\n`;
   for (const client of sseClients) {
@@ -100,6 +113,41 @@ export function createApiApp(): express.Express {
   app.get('/api/tournament', (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.json(getPublicState());
+  });
+
+  app.get('/api/presence', (_req, res) => {
+    pruneVisitors(Date.now());
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ count: activeVisitors.size });
+  });
+
+  app.post('/api/presence', (req, res) => {
+    const now = Date.now();
+    pruneVisitors(now);
+    const id = typeof req.body?.id === 'string' ? req.body.id.trim() : '';
+    if (VISITOR_ID_RE.test(id) && (activeVisitors.has(id) || activeVisitors.size < 50000)) {
+      activeVisitors.set(id, now);
+    }
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ count: Math.max(1, activeVisitors.size) });
+  });
+
+  app.post('/api/presence/leave', express.text({ type: '*/*', limit: '4kb' }), (req, res) => {
+    let id = '';
+    if (typeof req.body === 'string') {
+      try {
+        const parsed = JSON.parse(req.body) as { id?: unknown };
+        if (typeof parsed?.id === 'string') id = parsed.id.trim();
+      } catch {
+        id = req.body.trim();
+      }
+    } else if (req.body && typeof req.body === 'object' && typeof req.body.id === 'string') {
+      id = req.body.id.trim();
+    }
+    if (VISITOR_ID_RE.test(id)) {
+      activeVisitors.delete(id);
+    }
+    res.status(204).end();
   });
 
   app.get('/api/events', (req, res) => {
