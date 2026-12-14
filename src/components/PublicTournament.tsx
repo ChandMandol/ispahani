@@ -219,14 +219,17 @@ function TrophySvg({
   );
 }
 
-interface GoalBannerEvent {
+interface MatchCelebrationEvent {
   id: number;
+  kind: 'goal' | 'win';
   matchNo: number;
-  scoringTeam: TeamInfo;
+  team: TeamInfo;
   teamAName: string;
   teamBName: string;
   scoreA: number;
   scoreB: number;
+  penA?: number | null;
+  penB?: number | null;
 }
 
 const MOBILE_ROUNDS: { key: RoundKey; label: string; matches: number[] }[] = [
@@ -246,7 +249,7 @@ export default function PublicTournament({
   const [mobileFullView, setMobileFullView] = useState(true);
   const [bannerLoadFailed, setBannerLoadFailed] = useState(false);
   const [liveUsers, setLiveUsers] = useState<number>(1);
-  const [goalAlert, setGoalAlert] = useState<GoalBannerEvent | null>(null);
+  const [celebration, setCelebration] = useState<MatchCelebrationEvent | null>(null);
   const prevMatchesRef = useRef<Record<number, MatchRecord> | null>(null);
   const visitorIdRef = useRef<string>(
     typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
@@ -388,60 +391,97 @@ export default function PublicTournament({
       return;
     }
     const prevMatches = prevMatchesRef.current;
-    let detected: GoalBannerEvent | null = null;
+    let detected: MatchCelebrationEvent | null = null;
 
+    // 1. Check if any match just finished with a winner
     for (const key of Object.keys(state.matches)) {
       const matchNo = Number(key);
       const curr = state.matches[matchNo];
-      if (!curr || !isValidScore(curr.sa) || !isValidScore(curr.sb)) continue;
+      if (!curr?.done || !isValidScore(curr.sa) || !isValidScore(curr.sb)) continue;
 
       const prev = prevMatches[matchNo];
-      const prevSa = isValidScore(prev?.sa) ? prev.sa : 0;
-      const prevSb = isValidScore(prev?.sb) ? prev.sb : 0;
-      const diffA = curr.sa - prevSa;
-      const diffB = curr.sb - prevSb;
+      const wasDone = Boolean(prev?.done) && getWinnerIndex(matchNo, prevMatches) !== null;
+      const winnerIdx = getWinnerIndex(matchNo, state.matches);
 
-      if (diffA > 0 || diffB > 0) {
+      if (!wasDone && winnerIdx !== null) {
         const [teamAId, teamBId] = resolveMatchTeams(matchNo, state.matches);
         const teamA = teamAId ? state.teams[teamAId] ?? null : null;
         const teamB = teamBId ? state.teams[teamBId] ?? null : null;
-        const scorerSide: 0 | 1 = diffA >= diffB && diffA > 0 ? 0 : 1;
-        const scoringTeam = scorerSide === 0 ? teamA : teamB;
-        if (scoringTeam) {
+        const winnerTeam = winnerIdx === 0 ? teamA : teamB;
+        if (winnerTeam) {
           detected = {
             id: Date.now(),
+            kind: 'win',
             matchNo,
-            scoringTeam,
+            team: winnerTeam,
             teamAName: teamA?.name ?? 'দল ১',
             teamBName: teamB?.name ?? 'দল ২',
             scoreA: curr.sa,
             scoreB: curr.sb,
+            penA: isValidScore(curr.pa) ? curr.pa : null,
+            penB: isValidScore(curr.pb) ? curr.pb : null,
           };
           break;
         }
       }
     }
 
+    // 2. Otherwise check if any team scored a goal
+    if (!detected) {
+      for (const key of Object.keys(state.matches)) {
+        const matchNo = Number(key);
+        const curr = state.matches[matchNo];
+        if (!curr || !isValidScore(curr.sa) || !isValidScore(curr.sb)) continue;
+
+        const prev = prevMatches[matchNo];
+        const prevSa = isValidScore(prev?.sa) ? prev.sa : 0;
+        const prevSb = isValidScore(prev?.sb) ? prev.sb : 0;
+        const diffA = curr.sa - prevSa;
+        const diffB = curr.sb - prevSb;
+
+        if (diffA > 0 || diffB > 0) {
+          const [teamAId, teamBId] = resolveMatchTeams(matchNo, state.matches);
+          const teamA = teamAId ? state.teams[teamAId] ?? null : null;
+          const teamB = teamBId ? state.teams[teamBId] ?? null : null;
+          const scorerSide: 0 | 1 = diffA >= diffB && diffA > 0 ? 0 : 1;
+          const scoringTeam = scorerSide === 0 ? teamA : teamB;
+          if (scoringTeam) {
+            detected = {
+              id: Date.now(),
+              kind: 'goal',
+              matchNo,
+              team: scoringTeam,
+              teamAName: teamA?.name ?? 'দল ১',
+              teamBName: teamB?.name ?? 'দল ২',
+              scoreA: curr.sa,
+              scoreB: curr.sb,
+            };
+            break;
+          }
+        }
+      }
+    }
+
     prevMatchesRef.current = state.matches;
     if (detected) {
-      setGoalAlert(detected);
+      setCelebration(detected);
     }
   }, [state]);
 
   useEffect(() => {
-    if (!goalAlert) return;
+    if (!celebration) return;
     const timer = window.setTimeout(() => {
-      setGoalAlert(null);
+      setCelebration(null);
     }, 4500);
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setGoalAlert(null);
+      if (e.key === 'Escape') setCelebration(null);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => {
       window.clearTimeout(timer);
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [goalAlert]);
+  }, [celebration]);
 
   if (!state) {
     return (
@@ -982,19 +1022,23 @@ export default function PublicTournament({
         <span>ফাইনাল</span>
       </div>
 
-      {/* Big GOAL Celebration Overlay (4.5 seconds) */}
+      {/* Big GOAL / WINNER Celebration Overlay (4.5 seconds) */}
       <AnimatePresence>
-        {goalAlert && (
+        {celebration && (
           <motion.div
-            key={goalAlert.id}
+            key={celebration.id}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.25 }}
-            onClick={() => setGoalAlert(null)}
+            onClick={() => setCelebration(null)}
             role="status"
             aria-live="assertive"
-            aria-label={`গোল! ${goalAlert.scoringTeam.name}`}
+            aria-label={
+              celebration.kind === 'win'
+                ? `বিজয়ী! ${celebration.team.name}`
+                : `গোল! ${celebration.team.name}`
+            }
             className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#040714]/82 backdrop-blur-md cursor-pointer"
           >
             <motion.div
@@ -1009,7 +1053,7 @@ export default function PublicTournament({
                 aria-hidden="true"
                 className="pointer-events-none absolute -inset-12 opacity-45 blur-3xl"
                 style={{
-                  background: `radial-gradient(circle at 50% 35%, hsl(${goalAlert.scoringTeam.hue} 90% 58%), transparent 65%)`,
+                  background: `radial-gradient(circle at 50% 35%, hsl(${celebration.team.hue} 90% 58%), transparent 65%)`,
                 }}
               />
 
@@ -1018,17 +1062,29 @@ export default function PublicTournament({
                   initial={{ scale: 0.6 }}
                   animate={{ scale: [1, 1.07, 1] }}
                   transition={{ duration: 0.7, ease: 'easeOut' }}
-                  className="font-black text-6xl sm:text-8xl tracking-[0.12em] leading-none select-none bg-gradient-to-b from-[#fff7c2] via-[#ffcf4a] to-[#ff7b29] bg-clip-text text-transparent drop-shadow-[0_8px_28px_rgba(255,207,74,0.45)]"
+                  className={`font-black text-5xl sm:text-7xl tracking-[0.1em] leading-none select-none bg-gradient-to-b bg-clip-text text-transparent ${
+                    celebration.kind === 'win'
+                      ? 'from-[#fff7c2] via-[#b6ff3b] to-[#22d3ee] drop-shadow-[0_8px_28px_rgba(182,255,59,0.45)]'
+                      : 'from-[#fff7c2] via-[#ffcf4a] to-[#ff7b29] drop-shadow-[0_8px_28px_rgba(255,207,74,0.45)]'
+                  }`}
                 >
-                  GOAL!
+                  {celebration.kind === 'win'
+                    ? celebration.matchNo === 49
+                      ? 'CHAMPION!'
+                      : 'WINNER!'
+                    : 'GOAL!'}
                 </motion.div>
 
                 <div className="flex flex-col items-center gap-3">
-                  {goalAlert.scoringTeam.logo ? (
-                    <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-white p-2 shadow-[0_12px_36px_rgba(0,0,0,0.5)] border-2 border-[#ffcf4a]/70 flex items-center justify-center">
+                  {celebration.team.logo ? (
+                    <div
+                      className={`w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-white p-2 shadow-[0_12px_36px_rgba(0,0,0,0.5)] border-2 flex items-center justify-center ${
+                        celebration.kind === 'win' ? 'border-[#b6ff3b]/80' : 'border-[#ffcf4a]/70'
+                      }`}
+                    >
                       <img
-                        src={getTeamLogoSrc(goalAlert.scoringTeam.logo)}
-                        alt={goalAlert.scoringTeam.name}
+                        src={getTeamLogoSrc(celebration.team.logo)}
+                        alt={celebration.team.name}
                         className="w-full h-full object-contain"
                         referrerPolicy="no-referrer"
                       />
@@ -1037,36 +1093,56 @@ export default function PublicTournament({
                     <div
                       className="w-24 h-24 sm:w-28 sm:h-28 rounded-full grid place-items-center text-2xl sm:text-3xl font-extrabold text-white shadow-[0_12px_36px_rgba(0,0,0,0.5)] border-2 border-white/30"
                       style={{
-                        background: `linear-gradient(135deg, hsl(${goalAlert.scoringTeam.hue} 85% 60%), hsl(${goalAlert.scoringTeam.hue + 40} 80% 40%))`,
+                        background: `linear-gradient(135deg, hsl(${celebration.team.hue} 85% 60%), hsl(${celebration.team.hue + 40} 80% 40%))`,
                       }}
                     >
-                      {goalAlert.scoringTeam.short}
+                      {celebration.team.short}
                     </div>
                   )}
 
                   <div className="space-y-1">
-                    <div className="text-xs sm:text-sm font-semibold uppercase tracking-widest text-[#ffcf4a]">
-                      গোল করেছে
+                    <div
+                      className={`text-xs sm:text-sm font-semibold uppercase tracking-widest ${
+                        celebration.kind === 'win' ? 'text-[#b6ff3b]' : 'text-[#ffcf4a]'
+                      }`}
+                    >
+                      {celebration.kind === 'win'
+                        ? celebration.matchNo === 49
+                          ? '🏆 টুর্নামেন্ট চ্যাম্পিয়ন'
+                          : '🏆 ম্যাচ বিজয়ী'
+                        : 'গোল করেছে'}
                     </div>
                     <div className="font-bangla-display text-2xl sm:text-4xl font-extrabold text-white leading-tight text-balance">
-                      {goalAlert.scoringTeam.name}
+                      {celebration.team.name}
                     </div>
                   </div>
                 </div>
 
                 <div className="mt-1 inline-flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 rounded-2xl bg-white/[0.07] border border-white/12 px-4 py-2 text-xs sm:text-sm text-slate-200">
                   <span className="text-[#8d97c4] font-semibold">
-                    {goalAlert.matchNo === 49
+                    {celebration.matchNo === 49
                       ? 'ফাইনাল · ম্যাচ ৪৯'
-                      : `ম্যাচ ${toBn(goalAlert.matchNo)}`}
+                      : `ম্যাচ ${toBn(celebration.matchNo)}`}
                   </span>
                   <span className="text-white/25">·</span>
                   <span className="font-semibold">
-                    {goalAlert.teamAName}{' '}
+                    {celebration.teamAName}{' '}
                     <span className="text-[#ffcf4a] font-bold tabular-nums mx-1">
-                      {toBn(goalAlert.scoreA)} - {toBn(goalAlert.scoreB)}
+                      {toBn(celebration.scoreA)}
+                      {celebration.scoreA === celebration.scoreB &&
+                      isValidScore(celebration.penA) &&
+                      isValidScore(celebration.penB)
+                        ? ` (${toBn(celebration.penA)})`
+                        : ''}{' '}
+                      -{' '}
+                      {toBn(celebration.scoreB)}
+                      {celebration.scoreA === celebration.scoreB &&
+                      isValidScore(celebration.penA) &&
+                      isValidScore(celebration.penB)
+                        ? ` (${toBn(celebration.penB)})`
+                        : ''}
                     </span>{' '}
-                    {goalAlert.teamBName}
+                    {celebration.teamBName}
                   </span>
                 </div>
               </div>
