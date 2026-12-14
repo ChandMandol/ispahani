@@ -143,6 +143,10 @@ export function isValidScore(v: unknown): v is number {
   return typeof v === 'number' && Number.isFinite(v) && v >= 0;
 }
 
+export function getTeamLogoSrc(logo: string): string {
+  return logo.startsWith('data:') ? logo : `/api/uploads/${logo}`;
+}
+
 export function getWinnerIndex(
   matchNo: number,
   matches: Record<number, MatchRecord>

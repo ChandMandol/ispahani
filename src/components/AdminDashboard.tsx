@@ -29,6 +29,7 @@ import {
   MATCH_NUMBERS,
   ROUND_META,
   buildScheduleMap,
+  getTeamLogoSrc,
   getWinnerIndex,
   getWinnerTeamId,
   isValidScore,
@@ -45,6 +46,32 @@ function readFileAsDataUrl(file: File): Promise<string> {
     reader.onload = () => resolve(String(reader.result || ''));
     reader.onerror = () => reject(new Error('ফাইল পড়া যায়নি।'));
     reader.readAsDataURL(file);
+  });
+}
+
+async function readTeamLogoAsDataUrl(file: File): Promise<string> {
+  const raw = await readFileAsDataUrl(file);
+  if (file.type === 'image/gif') return raw;
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const maxDim = 256;
+      const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+      const w = Math.max(1, Math.round(img.width * scale));
+      const h = Math.max(1, Math.round(img.height * scale));
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        resolve(raw);
+        return;
+      }
+      ctx.drawImage(img, 0, 0, w, h);
+      resolve(canvas.toDataURL('image/png'));
+    };
+    img.onerror = () => resolve(raw);
+    img.src = raw;
   });
 }
 
@@ -186,7 +213,7 @@ function MatchAdminCard({
             <div className="flex items-center gap-2.5 min-w-0 flex-1">
               {teamA.logo ? (
                 <img
-                  src={`/api/uploads/${teamA.logo}`}
+                  src={getTeamLogoSrc(teamA.logo)}
                   alt={teamA.name}
                   className="w-8 h-8 rounded-full bg-white object-contain p-0.5 shrink-0"
                   referrerPolicy="no-referrer"
@@ -227,7 +254,7 @@ function MatchAdminCard({
             <div className="flex items-center gap-2.5 min-w-0 flex-1">
               {teamB.logo ? (
                 <img
-                  src={`/api/uploads/${teamB.logo}`}
+                  src={getTeamLogoSrc(teamB.logo)}
                   alt={teamB.name}
                   className="w-8 h-8 rounded-full bg-white object-contain p-0.5 shrink-0"
                   referrerPolicy="no-referrer"
@@ -413,7 +440,7 @@ function TeamAdminCard({
     if (!file) return;
     setSaving(true);
     try {
-      const dataUrl = await readFileAsDataUrl(file);
+      const dataUrl = await readTeamLogoAsDataUrl(file);
       await onUploadLogo(team.id, dataUrl);
     } finally {
       setSaving(false);
@@ -425,7 +452,7 @@ function TeamAdminCard({
       <div className="flex items-center gap-3">
         {team.logo ? (
           <img
-            src={`/api/uploads/${team.logo}`}
+            src={getTeamLogoSrc(team.logo)}
             alt={team.name}
             className="w-11 h-11 rounded-full bg-white object-contain p-1 shrink-0"
             referrerPolicy="no-referrer"

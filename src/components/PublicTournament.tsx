@@ -5,6 +5,7 @@ import {
   MATCH_DEFS,
   ROUND_META,
   buildScheduleMap,
+  getTeamLogoSrc,
   getWinnerIndex,
   getWinnerTeamId,
   isValidScore,
@@ -27,7 +28,7 @@ function TeamAvatar({
     return (
       <span className="pub-av lg">
         <img
-          src={`/api/uploads/${team.logo}`}
+          src={getTeamLogoSrc(team.logo)}
           alt={team.name}
           referrerPolicy="no-referrer"
         />
@@ -1026,7 +1027,7 @@ export default function PublicTournament({
                   {goalAlert.scoringTeam.logo ? (
                     <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-white p-2 shadow-[0_12px_36px_rgba(0,0,0,0.5)] border-2 border-[#ffcf4a]/70 flex items-center justify-center">
                       <img
-                        src={`/api/uploads/${goalAlert.scoringTeam.logo}`}
+                        src={getTeamLogoSrc(goalAlert.scoringTeam.logo)}
                         alt={goalAlert.scoringTeam.name}
                         className="w-full h-full object-contain"
                         referrerPolicy="no-referrer"

@@ -97,7 +97,10 @@ function loadState(): StoredData {
             name: typeof candidate.name === 'string' && candidate.name.trim() ? candidate.name.trim() : def.teams[id].name,
             short: typeof candidate.short === 'string' && candidate.short.trim() ? candidate.short.trim() : def.teams[id].short,
             hue: typeof candidate.hue === 'number' && Number.isFinite(candidate.hue) ? candidate.hue : def.teams[id].hue,
-            logo: typeof candidate.logo === 'string' && isValidUploadFilename(candidate.logo) ? candidate.logo : null,
+            logo:
+              typeof candidate.logo === 'string' && isValidTeamLogoValue(candidate.logo)
+                ? candidate.logo
+                : null,
           };
         }
       }
@@ -373,6 +376,12 @@ export function isValidUploadFilename(name: string): boolean {
   return /^[0-9a-f]{32}\.(png|jpg|webp|gif)$/.test(name);
 }
 
+const IMAGE_DATA_URL_RE = /^data:image\/(png|jpeg|jpg|webp|gif);base64,([A-Za-z0-9+/=]+)$/;
+
+function isValidTeamLogoValue(value: string): boolean {
+  return isValidUploadFilename(value) || IMAGE_DATA_URL_RE.test(value);
+}
+
 function detectImageType(buf: Buffer): { ext: 'png' | 'jpg' | 'webp' | 'gif'; mime: string } | null {
   if (buf.length < 12) return null;
   // PNG: 89 50 4E 47 0D 0A 1A 0A
@@ -419,8 +428,12 @@ function detectImageType(buf: Buffer): { ext: 'png' | 'jpg' | 'webp' | 'gif'; mi
   return null;
 }
 
-export function saveUploadedImage(dataUrl: string): { ok: true; filename: string } | { ok: false; error: string } {
-  const match = /^data:image\/(png|jpeg|jpg|webp|gif);base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl.trim());
+function validateImageDataUrl(
+  dataUrl: string
+):
+  | { ok: true; buf: Buffer; ext: 'png' | 'jpg' | 'webp' | 'gif'; normalizedDataUrl: string }
+  | { ok: false; error: string } {
+  const match = IMAGE_DATA_URL_RE.exec(dataUrl.trim());
   if (!match) {
     return { ok: false, error: 'অনুগ্রহ করে PNG, JPG, WebP অথবা GIF ছবি আপলোড করুন।' };
   }
@@ -432,13 +445,24 @@ export function saveUploadedImage(dataUrl: string): { ok: true; filename: string
   if (!detected) {
     return { ok: false, error: 'অবৈধ বা অসমর্থিত ইমেজ ফাইল।' };
   }
+  return {
+    ok: true,
+    buf,
+    ext: detected.ext,
+    normalizedDataUrl: `data:${detected.mime};base64,${buf.toString('base64')}`,
+  };
+}
+
+export function saveUploadedImage(dataUrl: string): { ok: true; filename: string } | { ok: false; error: string } {
+  const validated = validateImageDataUrl(dataUrl);
+  if (!validated.ok) return validated;
   ensureDirs();
-  const filename = `${crypto.randomBytes(16).toString('hex')}.${detected.ext}`;
+  const filename = `${crypto.randomBytes(16).toString('hex')}.${validated.ext}`;
   const target = path.resolve(UPLOADS_DIR, filename);
   if (!target.startsWith(UPLOADS_DIR + path.sep)) {
     return { ok: false, error: 'ফাইল সংরক্ষণ করা যায়নি।' };
   }
-  fs.writeFileSync(target, buf);
+  fs.writeFileSync(target, validated.buf);
   return { ok: true, filename };
 }
 
@@ -568,10 +592,10 @@ export function setTeamLogo(
   if (!team) {
     return { ok: false, error: 'দলটি পাওয়া যায়নি।' };
   }
-  const uploaded = saveUploadedImage(dataUrl);
-  if (!uploaded.ok) return uploaded;
+  const validated = validateImageDataUrl(dataUrl);
+  if (!validated.ok) return validated;
   const old = team.logo;
-  team.logo = uploaded.filename;
+  team.logo = validated.normalizedDataUrl;
   saveState(s);
   deleteUploadIfExists(old);
   return { ok: true, state: getPublicState() };
