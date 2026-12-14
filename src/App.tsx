@@ -34,6 +34,30 @@ export default function App() {
       });
   }, []);
 
+  useEffect(() => {
+    const admin = isAdminPath(pathname);
+    const currentUrl = `${window.location.origin}${pathname === '/' ? '/' : pathname}`;
+
+    const canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    if (canonical && !admin) {
+      canonical.href = currentUrl;
+    }
+
+    const ogUrl = document.querySelector<HTMLMetaElement>('meta[property="og:url"]');
+    if (ogUrl && !admin) {
+      ogUrl.content = currentUrl;
+    }
+
+    const robots = document.querySelector<HTMLMetaElement>('meta[name="robots"]');
+    if (robots) {
+      robots.content = admin ? 'noindex, nofollow' : 'index, follow';
+    }
+
+    document.title = admin
+      ? 'অ্যাডমিন ড্যাশবোর্ড | আন্তবিশ্ববিদ্যালয় ফুটবল টুর্নামেন্ট-২০২৬'
+      : 'ইস্পাহানি-প্রথম আলো আন্তবিশ্ববিদ্যালয় ফুটবল টুর্নামেন্ট-২০২৬';
+  }, [pathname]);
+
   const navigate = (to: string) => {
     if (window.location.pathname !== to) {
       window.history.pushState({}, '', to);
