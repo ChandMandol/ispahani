@@ -65,6 +65,12 @@ export const INITIAL_TEAMS: Record<string, TeamInfo> = {
 
 export const INITIAL_SCHEDULE: ScheduleDay[] = [
   {
+    id: 'day-0',
+    date: '১৪ ডিসেম্বর ২০২৬',
+    weekday: 'সোমবার',
+    matches: [{ matchNo: 39, time: 'নির্ধারিত' }],
+  },
+  {
     id: 'day-1',
     date: '১৫ ডিসেম্বর ২০২৬',
     weekday: 'মঙ্গলবার',

@@ -196,6 +196,10 @@ function normalizeLoadedState(parsed: Partial<StoredData>): StoredData {
         }
       }
       const merged = [...parsed.schedule];
+      if (!existingMatchNos.has(39)) {
+        const day0 = def.schedule.find((d) => d.id === 'day-0');
+        if (day0) merged.unshift(day0);
+      }
       if (!existingMatchNos.has(47) && !existingMatchNos.has(48)) {
         const day4 = def.schedule.find((d) => d.id === 'day-4');
         if (day4) merged.push(day4);
