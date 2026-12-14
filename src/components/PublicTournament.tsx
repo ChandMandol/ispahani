@@ -174,7 +174,7 @@ function TrophySvg({
     return (
       <div className="pub-cupwrap" style={compact ? { marginBottom: 4 } : undefined}>
         <img
-          src={`/api/uploads/${trophyId}`}
+          src={getTeamLogoSrc(trophyId)}
           alt="চ্যাম্পিয়নশিপ ট্রফি"
           referrerPolicy="no-referrer"
           onError={() => setImgFailed(true)}
@@ -365,7 +365,7 @@ export default function PublicTournament({
   );
 
   const bannerSrc = state?.bannerId
-    ? `/api/uploads/${state.bannerId}`
+    ? getTeamLogoSrc(state.bannerId)
     : '/assets/aistudio/1794202427_cb821813.png';
 
   useEffect(() => {
@@ -377,7 +377,7 @@ export default function PublicTournament({
     if (!iconLink) return;
     if (state?.logoId) {
       iconLink.removeAttribute('type');
-      iconLink.href = `/api/uploads/${state.logoId}`;
+      iconLink.href = getTeamLogoSrc(state.logoId);
     } else {
       iconLink.type = 'image/svg+xml';
       iconLink.href = '/assets/aistudio/1794202427_cb821813.png';
@@ -510,7 +510,7 @@ export default function PublicTournament({
               <img
                 src={
                   state.logoId
-                    ? `/api/uploads/${state.logoId}`
+                    ? getTeamLogoSrc(state.logoId)
                     : '/assets/aistudio/1794202427_cb821813.png'
                 }
                 alt={`${state.settings.titleLine1} ${state.settings.titleLine2}`}

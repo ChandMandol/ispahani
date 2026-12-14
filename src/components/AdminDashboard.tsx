@@ -1278,7 +1278,7 @@ export default function AdminDashboard({
                 <div className="aspect-[8/3] rounded-xl overflow-hidden border border-white/12 bg-white/[0.03] grid place-items-center">
                   {state.bannerId ? (
                     <img
-                      src={`/api/uploads/${state.bannerId}`}
+                      src={getTeamLogoSrc(state.bannerId)}
                       alt="টুর্নামেন্ট ব্যানার"
                       className="w-full h-full object-cover"
                       referrerPolicy="no-referrer"
@@ -1335,7 +1335,7 @@ export default function AdminDashboard({
                   <div className="w-28 h-36 rounded-xl border border-white/12 bg-white/[0.03] grid place-items-center p-2 shrink-0 mx-auto sm:mx-0">
                     {state.trophyId ? (
                       <img
-                        src={`/api/uploads/${state.trophyId}`}
+                        src={getTeamLogoSrc(state.trophyId)}
                         alt="ট্রফির ছবি"
                         className="w-full h-full object-contain"
                         referrerPolicy="no-referrer"
@@ -1401,7 +1401,7 @@ export default function AdminDashboard({
                     <img
                       src={
                         state.logoId
-                          ? `/api/uploads/${state.logoId}`
+                          ? getTeamLogoSrc(state.logoId)
                           : '/assets/aistudio/1794202427_cb821813.png'
                       }
                       alt="নেভবার লোগো"

@@ -123,9 +123,13 @@ export function createApiApp(): express.Express {
   app.use('/api', express.json({ limit: '4mb' }));
 
   // ---- Public API ----
-  app.get('/api/tournament', (_req, res) => {
-    res.setHeader('Cache-Control', 'no-store');
-    res.json(getPublicState());
+  app.get('/api/tournament', async (_req, res) => {
+    try {
+      res.setHeader('Cache-Control', 'no-store');
+      res.json(await getPublicState());
+    } catch {
+      res.status(500).json({ error: 'সার্ভার থেকে তথ্য লোড করা যায়নি।' });
+    }
   });
 
   app.get('/api/presence', (_req, res) => {
@@ -163,14 +167,18 @@ export function createApiApp(): express.Express {
     res.status(204).end();
   });
 
-  app.get('/api/events', (req, res) => {
+  app.get('/api/events', async (req, res) => {
     res.setHeader('Content-Type', 'text/event-stream');
     res.setHeader('Cache-Control', 'no-cache, no-transform');
     res.setHeader('Connection', 'keep-alive');
     res.flushHeaders?.();
 
-    const initial = getPublicState();
-    res.write(`event: tournament\ndata: ${JSON.stringify(initial)}\n\n`);
+    try {
+      const initial = await getPublicState();
+      res.write(`event: tournament\ndata: ${JSON.stringify(initial)}\n\n`);
+    } catch {
+      // ignore initial write error if client closed early
+    }
     sseClients.add(res);
 
     const keepAlive = setInterval(() => {
@@ -204,26 +212,26 @@ export function createApiApp(): express.Express {
   });
 
   // ---- Admin Auth API ----
-  app.get('/api/admin/auth/status', (req, res) => {
+  app.get('/api/admin/auth/status', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     const token = extractBearerToken(req);
     const authenticated = Boolean(verifyAdminToken(token));
     res.json({
-      needsSetup: needsAdminSetup(),
+      needsSetup: await needsAdminSetup(),
       authenticated,
       envManaged: isEnvPasswordActive(),
       envRequired: isEnvPasswordRequired(),
     });
   });
 
-  app.post('/api/admin/auth/claim', (req, res) => {
+  app.post('/api/admin/auth/claim', async (req, res) => {
     const ip = req.ip || 'unknown';
     if (!checkRateLimit(ip)) {
       res.status(429).json({ error: 'অতিরিক্ত চেষ্টা করা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।' });
       return;
     }
     const password = typeof req.body?.password === 'string' ? req.body.password : '';
-    const result = claimAdminPassword(password);
+    const result = await claimAdminPassword(password);
     if (!result.ok) {
       res.status(400).json({ error: result.error });
       return;
@@ -238,7 +246,7 @@ export function createApiApp(): express.Express {
     });
   });
 
-  app.post('/api/admin/auth/login', (req, res) => {
+  app.post('/api/admin/auth/login', async (req, res) => {
     const ip = req.ip || 'unknown';
     if (!checkRateLimit(ip)) {
       res.status(429).json({ error: 'অতিরিক্ত চেষ্টা করা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।' });
@@ -248,12 +256,12 @@ export function createApiApp(): express.Express {
       res.status(503).json({ error: 'Vercel Environment Variables-এ ADMIN_PASSWORD সেট করা হয়নি।' });
       return;
     }
-    if (needsAdminSetup()) {
+    if (await needsAdminSetup()) {
       res.status(409).json({ error: 'প্রথমে অ্যাডমিন পাসওয়ার্ড সেট করুন।' });
       return;
     }
     const password = typeof req.body?.password === 'string' ? req.body.password : '';
-    if (!verifyAdminPassword(password)) {
+    if (!(await verifyAdminPassword(password))) {
       res.status(401).json({ error: 'ভুল পাসওয়ার্ড। আবার চেষ্টা করুন।' });
       return;
     }
@@ -266,11 +274,11 @@ export function createApiApp(): express.Express {
     res.json({ ok: true });
   });
 
-  app.post('/api/admin/auth/change-password', requireAdmin, (req, res) => {
+  app.post('/api/admin/auth/change-password', requireAdmin, async (req, res) => {
     const currentPassword =
       typeof req.body?.currentPassword === 'string' ? req.body.currentPassword : '';
     const newPassword = typeof req.body?.newPassword === 'string' ? req.body.newPassword : '';
-    const result = changeAdminPassword(currentPassword, newPassword);
+    const result = await changeAdminPassword(currentPassword, newPassword);
     if (!result.ok) {
       res.status(400).json({ error: result.error });
       return;
@@ -279,11 +287,11 @@ export function createApiApp(): express.Express {
   });
 
   // ---- Protected Admin Mutations ----
-  app.put('/api/admin/matches/:no', requireAdmin, (req, res) => {
+  app.put('/api/admin/matches/:no', requireAdmin, async (req, res) => {
     const matchNo = Number(req.params.no);
     const body = req.body;
     if (body === null || body?.reset === true) {
-      sendMutationResult(res, updateMatchRecord(matchNo, null));
+      sendMutationResult(res, await updateMatchRecord(matchNo, null));
       return;
     }
 
@@ -294,19 +302,19 @@ export function createApiApp(): express.Express {
     const done = Boolean(body?.done);
     const w = body?.w === 0 || body?.w === 1 ? body.w : null;
 
-    sendMutationResult(res, updateMatchRecord(matchNo, { sa, sb, pa, pb, done, w }));
+    sendMutationResult(res, await updateMatchRecord(matchNo, { sa, sb, pa, pb, done, w }));
   });
 
-  app.post('/api/admin/reset-matches', requireAdmin, (_req, res) => {
-    const state = resetAllMatches();
+  app.post('/api/admin/reset-matches', requireAdmin, async (_req, res) => {
+    const state = await resetAllMatches();
     broadcastState(state);
     res.json(state);
   });
 
-  app.put('/api/admin/teams/:id', requireAdmin, (req, res) => {
+  app.put('/api/admin/teams/:id', requireAdmin, async (req, res) => {
     sendMutationResult(
       res,
-      updateTeamInfo(req.params.id, {
+      await updateTeamInfo(req.params.id, {
         name: req.body?.name,
         short: req.body?.short,
         hue: typeof req.body?.hue === 'number' ? req.body.hue : undefined,
@@ -314,52 +322,52 @@ export function createApiApp(): express.Express {
     );
   });
 
-  app.post('/api/admin/teams/:id/logo', requireAdmin, (req, res) => {
+  app.post('/api/admin/teams/:id/logo', requireAdmin, async (req, res) => {
     const dataUrl = typeof req.body?.dataUrl === 'string' ? req.body.dataUrl : '';
-    sendMutationResult(res, setTeamLogo(req.params.id, dataUrl));
+    sendMutationResult(res, await setTeamLogo(req.params.id, dataUrl));
   });
 
-  app.delete('/api/admin/teams/:id/logo', requireAdmin, (req, res) => {
-    sendMutationResult(res, removeTeamLogo(req.params.id));
+  app.delete('/api/admin/teams/:id/logo', requireAdmin, async (req, res) => {
+    sendMutationResult(res, await removeTeamLogo(req.params.id));
   });
 
-  app.post('/api/admin/banner', requireAdmin, (req, res) => {
+  app.post('/api/admin/banner', requireAdmin, async (req, res) => {
     const dataUrl = typeof req.body?.dataUrl === 'string' ? req.body.dataUrl : '';
-    sendMutationResult(res, setBannerImage(dataUrl));
+    sendMutationResult(res, await setBannerImage(dataUrl));
   });
 
-  app.delete('/api/admin/banner', requireAdmin, (_req, res) => {
-    const state = removeBannerImage();
+  app.delete('/api/admin/banner', requireAdmin, async (_req, res) => {
+    const state = await removeBannerImage();
     broadcastState(state);
     res.json(state);
   });
 
-  app.post('/api/admin/trophy', requireAdmin, (req, res) => {
+  app.post('/api/admin/trophy', requireAdmin, async (req, res) => {
     const dataUrl = typeof req.body?.dataUrl === 'string' ? req.body.dataUrl : '';
-    sendMutationResult(res, setTrophyImage(dataUrl));
+    sendMutationResult(res, await setTrophyImage(dataUrl));
   });
 
-  app.delete('/api/admin/trophy', requireAdmin, (_req, res) => {
-    const state = removeTrophyImage();
+  app.delete('/api/admin/trophy', requireAdmin, async (_req, res) => {
+    const state = await removeTrophyImage();
     broadcastState(state);
     res.json(state);
   });
 
-  app.post('/api/admin/logo', requireAdmin, (req, res) => {
+  app.post('/api/admin/logo', requireAdmin, async (req, res) => {
     const dataUrl = typeof req.body?.dataUrl === 'string' ? req.body.dataUrl : '';
-    sendMutationResult(res, setNavbarLogoImage(dataUrl));
+    sendMutationResult(res, await setNavbarLogoImage(dataUrl));
   });
 
-  app.delete('/api/admin/logo', requireAdmin, (_req, res) => {
-    const state = removeNavbarLogoImage();
+  app.delete('/api/admin/logo', requireAdmin, async (_req, res) => {
+    const state = await removeNavbarLogoImage();
     broadcastState(state);
     res.json(state);
   });
 
-  app.put('/api/admin/settings', requireAdmin, (req, res) => {
+  app.put('/api/admin/settings', requireAdmin, async (req, res) => {
     sendMutationResult(
       res,
-      updateTournamentSettingsAndSchedule({
+      await updateTournamentSettingsAndSchedule({
         settings: req.body?.settings,
         schedule: req.body?.schedule,
       })
