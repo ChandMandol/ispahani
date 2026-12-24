@@ -59,17 +59,17 @@ function MatchCard({
   scheduleMap: Record<number, { dateShort: string; date: string; time: string }>;
   variant?: 'default' | 'semi' | 'final';
 }) {
-  const [teamAId, teamBId] = resolveMatchTeams(matchNo, state.matches);
+  const [teamAId, teamBId] = resolveMatchTeams(matchNo, state.matches, new Set(), state.matchDefs);
   const teamA = teamAId ? state.teams[teamAId] ?? null : null;
   const teamB = teamBId ? state.teams[teamBId] ?? null : null;
   const rec = state.matches[matchNo];
-  const winnerIdx = getWinnerIndex(matchNo, state.matches);
+  const winnerIdx = getWinnerIndex(matchNo, state.matches, state.matchDefs);
   const done = Boolean(rec?.done) && winnerIdx !== null;
   const hasScore = isValidScore(rec?.sa) && isValidScore(rec?.sb);
   const isLive = hasScore && !done;
 
   const sched = scheduleMap[matchNo];
-  const def = MATCH_DEFS[matchNo];
+  const def = (state.matchDefs ?? MATCH_DEFS)[matchNo] ?? MATCH_DEFS[matchNo];
   const fromA = typeof def[0] === 'string' ? undefined : def[0].w;
   const fromB = typeof def[1] === 'string' ? undefined : def[1].w;
 
@@ -432,11 +432,17 @@ export default function PublicTournament({
       if (!curr?.done || !isValidScore(curr.sa) || !isValidScore(curr.sb)) continue;
 
       const prev = prevMatches[matchNo];
-      const wasDone = Boolean(prev?.done) && getWinnerIndex(matchNo, prevMatches) !== null;
-      const winnerIdx = getWinnerIndex(matchNo, state.matches);
+      const wasDone =
+        Boolean(prev?.done) && getWinnerIndex(matchNo, prevMatches, state.matchDefs) !== null;
+      const winnerIdx = getWinnerIndex(matchNo, state.matches, state.matchDefs);
 
       if (!wasDone && winnerIdx !== null) {
-        const [teamAId, teamBId] = resolveMatchTeams(matchNo, state.matches);
+        const [teamAId, teamBId] = resolveMatchTeams(
+          matchNo,
+          state.matches,
+          new Set(),
+          state.matchDefs
+        );
         const teamA = teamAId ? state.teams[teamAId] ?? null : null;
         const teamB = teamBId ? state.teams[teamBId] ?? null : null;
         const winnerTeam = winnerIdx === 0 ? teamA : teamB;
@@ -472,7 +478,12 @@ export default function PublicTournament({
         const diffB = curr.sb - prevSb;
 
         if (diffA > 0 || diffB > 0) {
-          const [teamAId, teamBId] = resolveMatchTeams(matchNo, state.matches);
+          const [teamAId, teamBId] = resolveMatchTeams(
+            matchNo,
+            state.matches,
+            new Set(),
+            state.matchDefs
+          );
           const teamA = teamAId ? state.teams[teamAId] ?? null : null;
           const teamB = teamBId ? state.teams[teamBId] ?? null : null;
           const scorerSide: 0 | 1 = diffA >= diffB && diffA > 0 ? 0 : 1;
@@ -526,7 +537,7 @@ export default function PublicTournament({
     );
   }
 
-  const championId = getWinnerTeamId(49, state.matches);
+  const championId = getWinnerTeamId(49, state.matches, state.matchDefs);
   const championTeam = championId ? state.teams[championId] ?? null : null;
 
   const activeMobileGroup =

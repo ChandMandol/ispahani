@@ -36,10 +36,13 @@ export interface TournamentSettings {
   venue: string;
 }
 
+export type MatchSource = string | { w: number };
+
 export interface PublicTournamentState {
   settings: TournamentSettings;
   teams: Record<string, TeamInfo>;
   matches: Record<number, MatchRecord>;
+  matchDefs?: Record<number, [MatchSource, MatchSource]>;
   schedule: ScheduleDay[];
   bannerId: string | null;
   trophyId: string | null;

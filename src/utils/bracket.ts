@@ -1,6 +1,6 @@
-import type { MatchRecord, ScheduleDay, TeamInfo } from '../types/tournament.ts';
+import type { MatchRecord, MatchSource, ScheduleDay, TeamInfo } from '../types/tournament.ts';
 
-export type MatchSource = string | { w: number };
+export type { MatchSource };
 
 export const MATCH_NUMBERS = [39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49] as const;
 export type MatchNumber = (typeof MATCH_NUMBERS)[number];
@@ -155,45 +155,39 @@ export function getTeamLogoSrc(logo: string): string {
 
 export function getWinnerIndex(
   matchNo: number,
-  matches: Record<number, MatchRecord>
+  matches: Record<number, MatchRecord>,
+  customDefs?: Record<number, [MatchSource, MatchSource]>
 ): 0 | 1 | null {
-  const rec = matches[matchNo];
-  if (!rec || !rec.done) return null;
-  const resolved = resolveMatchTeams(matchNo, matches);
-  if (!resolved[0] || !resolved[1]) return null;
-  if (isValidScore(rec.sa) && isValidScore(rec.sb) && rec.sa !== rec.sb) {
-    return rec.sa > rec.sb ? 0 : 1;
-  }
-  if (isValidScore(rec.pa) && isValidScore(rec.pb) && rec.pa !== rec.pb) {
-    return rec.pa > rec.pb ? 0 : 1;
-  }
-  return rec.w === 0 || rec.w === 1 ? rec.w : null;
+  return getWinnerIndexFromVisited(matchNo, matches, new Set(), customDefs);
 }
 
 export function getWinnerTeamId(
   matchNo: number,
-  matches: Record<number, MatchRecord>
+  matches: Record<number, MatchRecord>,
+  customDefs?: Record<number, [MatchSource, MatchSource]>
 ): string | null {
-  const idx = getWinnerIndex(matchNo, matches);
+  const idx = getWinnerIndex(matchNo, matches, customDefs);
   if (idx === null) return null;
-  return resolveMatchTeams(matchNo, matches)[idx];
+  return resolveMatchTeams(matchNo, matches, new Set(), customDefs)[idx];
 }
 
 export function resolveMatchTeams(
   matchNo: number,
   matches: Record<number, MatchRecord>,
-  visited: Set<number> = new Set()
+  visited: Set<number> = new Set(),
+  customDefs?: Record<number, [MatchSource, MatchSource]>
 ): [string | null, string | null] {
-  const def = MATCH_DEFS[matchNo];
+  const defs = customDefs ?? MATCH_DEFS;
+  const def = defs[matchNo] ?? MATCH_DEFS[matchNo];
   if (!def || visited.has(matchNo)) return [null, null];
   const nextVisited = new Set(visited);
   nextVisited.add(matchNo);
 
   const resolveSlot = (src: MatchSource): string | null => {
     if (typeof src === 'string') return src;
-    const idx = getWinnerIndexFromVisited(src.w, matches, nextVisited);
+    const idx = getWinnerIndexFromVisited(src.w, matches, nextVisited, defs);
     if (idx === null) return null;
-    return resolveMatchTeams(src.w, matches, nextVisited)[idx];
+    return resolveMatchTeams(src.w, matches, nextVisited, defs)[idx];
   };
 
   return [resolveSlot(def[0]), resolveSlot(def[1])];
@@ -202,11 +196,12 @@ export function resolveMatchTeams(
 function getWinnerIndexFromVisited(
   matchNo: number,
   matches: Record<number, MatchRecord>,
-  visited: Set<number>
+  visited: Set<number>,
+  customDefs?: Record<number, [MatchSource, MatchSource]>
 ): 0 | 1 | null {
   const rec = matches[matchNo];
   if (!rec || !rec.done) return null;
-  const resolved = resolveMatchTeams(matchNo, matches, visited);
+  const resolved = resolveMatchTeams(matchNo, matches, visited, customDefs);
   if (!resolved[0] || !resolved[1]) return null;
   if (isValidScore(rec.sa) && isValidScore(rec.sb) && rec.sa !== rec.sb) {
     return rec.sa > rec.sb ? 0 : 1;

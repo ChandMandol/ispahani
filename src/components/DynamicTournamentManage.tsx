@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import type {
   DynamicMatchDef,
+  DynamicMatchSource,
   DynamicTournamentState,
   TeamInfo,
 } from '../types/tournament.ts';
@@ -70,10 +71,20 @@ async function readResizedLogoDataUrl(file: File): Promise<string> {
   });
 }
 
+function encodeDynSource(src: DynamicMatchSource): string {
+  return src.type === 'team' ? `team:${src.teamId}` : `winner:${src.matchNo}`;
+}
+
+function decodeDynSource(val: string): DynamicMatchSource {
+  if (val.startsWith('winner:')) return { type: 'winner', matchNo: Number(val.slice(7)) };
+  return { type: 'team', teamId: val.slice(5) };
+}
+
 function DynamicMatchAdminCard({
   def,
   state,
   onSave,
+  onSaveMatchup,
 }: {
   def: DynamicMatchDef;
   state: DynamicTournamentState;
@@ -82,6 +93,11 @@ function DynamicMatchAdminCard({
     payload:
       | { sa: number; sb: number; pa: number | null; pb: number | null; done: boolean; w: 0 | 1 | null }
       | { reset: true }
+  ) => Promise<void>;
+  onSaveMatchup: (
+    no: number,
+    sourceA: DynamicMatchSource,
+    sourceB: DynamicMatchSource
   ) => Promise<void>;
 }) {
   const [teamAId, teamBId] = resolveDynamicMatchTeams(def.matchNo, state.bracket, state.matches);
@@ -98,6 +114,14 @@ function DynamicMatchAdminCard({
   const [penA, setPenA] = useState<string>(isValidScore(rec?.pa) ? String(rec.pa) : '');
   const [penB, setPenB] = useState<string>(isValidScore(rec?.pb) ? String(rec.pb) : '');
   const [busy, setBusy] = useState(false);
+  const [editingMatchup, setEditingMatchup] = useState(false);
+  const [srcA, setSrcA] = useState<string>(() => encodeDynSource(def.sourceA));
+  const [srcB, setSrcB] = useState<string>(() => encodeDynSource(def.sourceB));
+
+  useEffect(() => {
+    setSrcA(encodeDynSource(def.sourceA));
+    setSrcB(encodeDynSource(def.sourceB));
+  }, [def.sourceA, def.sourceB]);
 
   useEffect(() => {
     setScoreA(isValidScore(rec?.sa) ? String(rec.sa) : '');
@@ -164,12 +188,81 @@ function DynamicMatchAdminCard({
           <span className="text-white/30">·</span>
           <span className="text-[#8d97c4]">{def.roundLabel}</span>
         </div>
-        <div className="text-xs font-semibold">
+        <div className="flex items-center gap-2 text-xs font-semibold">
+          <button
+            type="button"
+            onClick={() => setEditingMatchup((v) => !v)}
+            className="px-2.5 py-1 rounded-lg border border-white/15 bg-white/[0.05] text-[#8d97c4] hover:text-white cursor-pointer"
+          >
+            {editingMatchup ? 'বন্ধ' : 'দল বদলান'}
+          </button>
           {done && <span className="text-[#b6ff3b]">সম্পন্ন</span>}
           {isLive && <span className="text-[#22d3ee]">লাইভ চলছে</span>}
           {!done && !isLive && <span className="text-[#8d97c4]">অপেক্ষমান</span>}
         </div>
       </div>
+
+      {editingMatchup && (
+        <div className="rounded-xl bg-white/[0.04] border border-cyan-400/25 p-3 space-y-2.5">
+          <div className="text-xs font-semibold text-cyan-300">
+            কোন দলের সাথে কোন দলের খেলা নির্বাচন করুন
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <select
+              value={srcA}
+              onChange={(e) => setSrcA(e.target.value)}
+              className="min-h-[38px] rounded-lg bg-[#0a0f25] border border-white/15 px-2.5 text-xs text-white"
+            >
+              {Object.values(state.teams).map((t) => (
+                <option key={t.id} value={`team:${t.id}`}>
+                  {t.name}
+                </option>
+              ))}
+              {state.bracket
+                .filter((b) => b.matchNo !== def.matchNo)
+                .map((b) => (
+                  <option key={b.matchNo} value={`winner:${b.matchNo}`}>
+                    বিজয়ী, ম্যাচ {toBn(b.matchNo)}
+                  </option>
+                ))}
+            </select>
+            <select
+              value={srcB}
+              onChange={(e) => setSrcB(e.target.value)}
+              className="min-h-[38px] rounded-lg bg-[#0a0f25] border border-white/15 px-2.5 text-xs text-white"
+            >
+              {Object.values(state.teams).map((t) => (
+                <option key={t.id} value={`team:${t.id}`}>
+                  {t.name}
+                </option>
+              ))}
+              {state.bracket
+                .filter((b) => b.matchNo !== def.matchNo)
+                .map((b) => (
+                  <option key={b.matchNo} value={`winner:${b.matchNo}`}>
+                    বিজয়ী, ম্যাচ {toBn(b.matchNo)}
+                  </option>
+                ))}
+            </select>
+          </div>
+          <button
+            type="button"
+            disabled={busy || srcA === srcB}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                await onSaveMatchup(def.matchNo, decodeDynSource(srcA), decodeDynSource(srcB));
+                setEditingMatchup(false);
+              } finally {
+                setBusy(false);
+              }
+            }}
+            className="min-h-[36px] px-3.5 rounded-lg text-xs font-semibold bg-cyan-400 text-slate-950 disabled:opacity-40 cursor-pointer"
+          >
+            ম্যাচআপ সেভ করুন
+          </button>
+        </div>
+      )}
 
       {!teamA || !teamB ? (
         <div className="rounded-xl bg-white/[0.03] border border-dashed border-white/15 p-3.5 text-sm text-[#8d97c4] space-y-1">
@@ -621,6 +714,21 @@ export default function DynamicTournamentManage({
                     showToast('ok', `ম্যাচ ${toBn(no)} আপডেট হয়েছে`);
                   } catch (err) {
                     showToast('err', err instanceof Error ? err.message : 'আপডেট হয়নি');
+                  }
+                }}
+                onSaveMatchup={async (no, sourceA, sourceB) => {
+                  try {
+                    const updated = await apiCall(
+                      `/api/tournaments/${state.slug}/matches/${no}/matchup`,
+                      {
+                        method: 'PUT',
+                        body: JSON.stringify({ sourceA, sourceB }),
+                      }
+                    );
+                    setState(updated);
+                    showToast('ok', `ম্যাচ ${toBn(no)}-এর দল পরিবর্তন হয়েছে`);
+                  } catch (err) {
+                    showToast('err', err instanceof Error ? err.message : 'পরিবর্তন করা যায়নি');
                   }
                 }}
               />

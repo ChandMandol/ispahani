@@ -5,6 +5,7 @@ import path from 'node:path';
 import { ensureDbSchema, getDbPool, isDatabaseConfigured } from './db.ts';
 import type {
   MatchRecord,
+  MatchSource,
   PublicTournamentState,
   ScheduleDay,
   TeamInfo,
@@ -24,6 +25,7 @@ interface StoredData {
   settings: TournamentSettings;
   teams: Record<string, TeamInfo>;
   matches: Record<number, MatchRecord>;
+  matchDefs?: Record<number, [MatchSource, MatchSource]>;
   schedule: ScheduleDay[];
   bannerId: string | null;
   trophyId: string | null;
@@ -184,6 +186,10 @@ function normalizeLoadedState(parsed: Partial<StoredData>): StoredData {
         : def.settings,
     teams: mergedTeams,
     matches: mergedMatches,
+    matchDefs:
+      parsed.matchDefs && typeof parsed.matchDefs === 'object'
+        ? (parsed.matchDefs as Record<number, [MatchSource, MatchSource]>)
+        : undefined,
     schedule: (() => {
       if (!Array.isArray(parsed.schedule)) return def.schedule;
       const existingMatchNos = new Set<number>();
@@ -321,6 +327,7 @@ function toPublicState(s: StoredData): PublicTournamentState {
     settings: structuredClone(s.settings),
     teams: structuredClone(s.teams),
     matches: structuredClone(s.matches),
+    matchDefs: s.matchDefs ? structuredClone(s.matchDefs) : structuredClone(MATCH_DEFS),
     schedule: structuredClone(s.schedule),
     bannerId: s.bannerId,
     trophyId: s.trophyId,
@@ -595,12 +602,13 @@ export async function updateMatchRecord(
     return { ok: false, error: 'অবৈধ ম্যাচ নম্বর।' };
   }
   const s = await loadState();
-  const beforeWinner = getWinnerTeamId(matchNo, s.matches);
+  const defs = s.matchDefs ?? MATCH_DEFS;
+  const beforeWinner = getWinnerTeamId(matchNo, s.matches, defs);
 
   if (record === null) {
     delete s.matches[matchNo];
   } else {
-    const resolved = resolveMatchTeams(matchNo, s.matches);
+    const resolved = resolveMatchTeams(matchNo, s.matches, new Set(), defs);
     if (!resolved[0] || !resolved[1]) {
       return { ok: false, error: 'এই ম্যাচের দুই দল এখনো নির্ধারিত হয়নি।' };
     }
@@ -641,7 +649,7 @@ export async function updateMatchRecord(
     };
   }
 
-  const afterWinner = getWinnerTeamId(matchNo, s.matches);
+  const afterWinner = getWinnerTeamId(matchNo, s.matches, defs);
   if (beforeWinner !== afterWinner) {
     let next = NEXT_MATCH[matchNo];
     while (next) {
@@ -652,6 +660,43 @@ export async function updateMatchRecord(
     }
   }
 
+  await saveState(s);
+  return { ok: true, state: toPublicState(s) };
+}
+
+export async function updateMatchup(
+  matchNo: number,
+  sourceA: MatchSource,
+  sourceB: MatchSource
+): Promise<{ ok: true; state: PublicTournamentState } | { ok: false; error: string }> {
+  if (!MATCH_DEFS[matchNo]) {
+    return { ok: false, error: 'অবৈধ ম্যাচ নম্বর।' };
+  }
+  const s = await loadState();
+  const isValidSource = (src: MatchSource): boolean => {
+    if (typeof src === 'string') return Boolean(s.teams[src]);
+    if (src && typeof src === 'object' && typeof src.w === 'number') {
+      return Boolean(MATCH_DEFS[src.w]) && src.w !== matchNo;
+    }
+    return false;
+  };
+  if (!isValidSource(sourceA) || !isValidSource(sourceB)) {
+    return { ok: false, error: 'অবৈধ দল বা ম্যাচ নির্বাচন।' };
+  }
+  if (JSON.stringify(sourceA) === JSON.stringify(sourceB)) {
+    return { ok: false, error: 'একই দল নিজের বিপক্ষে খেলতে পারবে না।' };
+  }
+  const nextDefs: Record<number, [MatchSource, MatchSource]> = {
+    ...(s.matchDefs ?? structuredClone(MATCH_DEFS)),
+    [matchNo]: [sourceA, sourceB],
+  };
+  s.matchDefs = nextDefs;
+  delete s.matches[matchNo];
+  let next = NEXT_MATCH[matchNo];
+  while (next) {
+    delete s.matches[next];
+    next = NEXT_MATCH[next];
+  }
   await saveState(s);
   return { ok: true, state: toPublicState(s) };
 }

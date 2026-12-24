@@ -13,6 +13,7 @@ import {
   setDynamicMedia,
   setDynamicTeamLogo,
   updateDynamicMatch,
+  updateDynamicMatchup,
   updateDynamicSettings,
   updateDynamicTeam,
   verifyUserToken,
@@ -38,6 +39,7 @@ import {
   setTeamLogo,
   setTrophyImage,
   updateMatchRecord,
+  updateMatchup,
   updateTeamInfo,
   updateTournamentSettingsAndSchedule,
   verifyAdminPassword,
@@ -334,6 +336,11 @@ export function createApiApp(): express.Express {
     sendMutationResult(res, await updateMatchRecord(matchNo, { sa, sb, pa, pb, done, w }));
   });
 
+  app.put('/api/admin/matches/:no/matchup', requireAdmin, async (req, res) => {
+    const matchNo = Number(req.params.no);
+    sendMutationResult(res, await updateMatchup(matchNo, req.body?.sourceA, req.body?.sourceB));
+  });
+
   app.post('/api/admin/reset-matches', requireAdmin, async (_req, res) => {
     const state = await resetAllMatches();
     broadcastState(state);
@@ -549,6 +556,25 @@ export function createApiApp(): express.Express {
     sendDynamicResult(
       res,
       await updateDynamicMatch(req.params.slug, user.id, matchNo, { sa, sb, pa, pb, done, w })
+    );
+  });
+
+  app.put('/api/tournaments/:slug/matches/:no/matchup', async (req, res) => {
+    const user = getRequestUser(req);
+    if (!user) {
+      res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
+      return;
+    }
+    const matchNo = Number(req.params.no);
+    sendDynamicResult(
+      res,
+      await updateDynamicMatchup(
+        req.params.slug,
+        user.id,
+        matchNo,
+        req.body?.sourceA,
+        req.body?.sourceB
+      )
     );
   });
 

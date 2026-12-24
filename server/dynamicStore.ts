@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import type {
+  DynamicMatchSource,
   DynamicTournamentState,
   DynamicTournamentSummary,
   MatchRecord,
@@ -538,4 +539,46 @@ export async function deleteDynamicTournament(
   const db = getDbPool();
   await db.query('DELETE FROM tournaments WHERE id = $1 AND owner_id = $2', [state.id, userId]);
   return { ok: true };
+}
+
+export async function updateDynamicMatchup(
+  slug: string,
+  userId: string,
+  matchNo: number,
+  sourceA: DynamicMatchSource,
+  sourceB: DynamicMatchSource
+): Promise<{ ok: true; tournament: DynamicTournamentState } | { ok: false; error: string }> {
+  const state = await getDynamicTournamentBySlug(slug);
+  if (!state) return { ok: false, error: 'টুর্নামেন্ট পাওয়া যায়নি।' };
+  if (state.ownerId !== userId) {
+    return { ok: false, error: 'আপনার এই টুর্নামেন্ট এডিট করার অনুমতি নেই।' };
+  }
+  const def = state.bracket.find((b) => b.matchNo === matchNo);
+  if (!def) return { ok: false, error: 'অবৈধ ম্যাচ নম্বর।' };
+
+  const isValidSource = (src: DynamicMatchSource): boolean => {
+    if (src?.type === 'team') return Boolean(state.teams[src.teamId]);
+    if (src?.type === 'winner') {
+      return src.matchNo !== matchNo && state.bracket.some((b) => b.matchNo === src.matchNo);
+    }
+    return false;
+  };
+  if (!isValidSource(sourceA) || !isValidSource(sourceB)) {
+    return { ok: false, error: 'অবৈধ দল বা ম্যাচ নির্বাচন।' };
+  }
+  if (JSON.stringify(sourceA) === JSON.stringify(sourceB)) {
+    return { ok: false, error: 'একই দল নিজের বিপক্ষে খেলতে পারবে না।' };
+  }
+
+  def.sourceA = sourceA;
+  def.sourceB = sourceB;
+  delete state.matches[matchNo];
+  let nextNo = def.nextMatchNo;
+  while (nextNo) {
+    delete state.matches[nextNo];
+    const nextDef = state.bracket.find((b) => b.matchNo === nextNo);
+    nextNo = nextDef?.nextMatchNo ?? null;
+  }
+
+  return { ok: true, tournament: await saveDynamicTournament(state) };
 }

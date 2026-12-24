@@ -19,6 +19,7 @@ import {
 import type {
   AuthStatusResponse,
   MatchRecord,
+  MatchSource,
   PublicTournamentState,
   ScheduleDay,
   TeamInfo,
@@ -85,11 +86,21 @@ function parseScoreInput(raw: string): number | null {
   return Math.max(0, Math.min(99, Math.floor(n)));
 }
 
+function encodeSource(src: MatchSource): string {
+  return typeof src === 'string' ? `team:${src}` : `winner:${src.w}`;
+}
+
+function decodeSource(val: string): MatchSource {
+  if (val.startsWith('winner:')) return { w: Number(val.slice(7)) };
+  return val.slice(5);
+}
+
 function MatchAdminCard({
   matchNo,
   state,
   scheduleMap,
   onSave,
+  onSaveMatchup,
 }: {
   matchNo: number;
   state: PublicTournamentState;
@@ -100,12 +111,13 @@ function MatchAdminCard({
       | { sa: number; sb: number; pa: number | null; pb: number | null; done: boolean; w: 0 | 1 | null }
       | { reset: true }
   ) => Promise<void>;
+  onSaveMatchup: (no: number, sourceA: MatchSource, sourceB: MatchSource) => Promise<void>;
 }) {
-  const [teamAId, teamBId] = resolveMatchTeams(matchNo, state.matches);
+  const [teamAId, teamBId] = resolveMatchTeams(matchNo, state.matches, new Set(), state.matchDefs);
   const teamA = teamAId ? state.teams[teamAId] : null;
   const teamB = teamBId ? state.teams[teamBId] : null;
   const rec = state.matches[matchNo];
-  const winnerIdx = getWinnerIndex(matchNo, state.matches);
+  const winnerIdx = getWinnerIndex(matchNo, state.matches, state.matchDefs);
   const done = Boolean(rec?.done) && winnerIdx !== null;
   const hasScore = isValidScore(rec?.sa) && isValidScore(rec?.sb);
   const isLive = hasScore && !done;
@@ -146,9 +158,18 @@ function MatchAdminCard({
 
   const round = ROUND_META[matchNo];
   const sched = scheduleMap[matchNo];
-  const def = MATCH_DEFS[matchNo];
+  const def = (state.matchDefs ?? MATCH_DEFS)[matchNo] ?? MATCH_DEFS[matchNo];
   const fromA = typeof def[0] === 'string' ? undefined : def[0].w;
   const fromB = typeof def[1] === 'string' ? undefined : def[1].w;
+
+  const [editingMatchup, setEditingMatchup] = useState(false);
+  const [srcA, setSrcA] = useState<string>(() => encodeSource(def[0]));
+  const [srcB, setSrcB] = useState<string>(() => encodeSource(def[1]));
+
+  useEffect(() => {
+    setSrcA(encodeSource(def[0]));
+    setSrcB(encodeSource(def[1]));
+  }, [def]);
 
   const handleAction = async (mode: 'live' | 'final' | 'reopen' | 'reset') => {
     setBusy(true);
@@ -198,12 +219,77 @@ function MatchAdminCard({
             </>
           )}
         </div>
-        <div className="text-xs font-semibold">
+        <div className="flex items-center gap-2 text-xs font-semibold">
+          <button
+            type="button"
+            onClick={() => setEditingMatchup((v) => !v)}
+            className="px-2.5 py-1 rounded-lg border border-white/15 bg-white/[0.05] text-[#8d97c4] hover:text-white cursor-pointer"
+          >
+            {editingMatchup ? 'বন্ধ' : 'দল বদলান'}
+          </button>
           {done && <span className="text-[#b6ff3b]">সম্পন্ন</span>}
           {isLive && <span className="text-[#22d3ee]">লাইভ চলছে</span>}
           {!done && !isLive && <span className="text-[#8d97c4]">অপেক্ষমান</span>}
         </div>
       </div>
+
+      {editingMatchup && (
+        <div className="rounded-xl bg-white/[0.04] border border-cyan-400/25 p-3 space-y-2.5">
+          <div className="text-xs font-semibold text-cyan-300">
+            কোন দলের সাথে কোন দলের খেলা নির্বাচন করুন
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <select
+              value={srcA}
+              onChange={(e) => setSrcA(e.target.value)}
+              className="min-h-[38px] rounded-lg bg-[#0a0f25] border border-white/15 px-2.5 text-xs text-white"
+            >
+              {Object.values(state.teams).map((t) => (
+                <option key={t.id} value={`team:${t.id}`}>
+                  {t.name}
+                </option>
+              ))}
+              {MATCH_NUMBERS.filter((n) => n !== matchNo).map((n) => (
+                <option key={n} value={`winner:${n}`}>
+                  বিজয়ী, ম্যাচ {toBn(n)}
+                </option>
+              ))}
+            </select>
+            <select
+              value={srcB}
+              onChange={(e) => setSrcB(e.target.value)}
+              className="min-h-[38px] rounded-lg bg-[#0a0f25] border border-white/15 px-2.5 text-xs text-white"
+            >
+              {Object.values(state.teams).map((t) => (
+                <option key={t.id} value={`team:${t.id}`}>
+                  {t.name}
+                </option>
+              ))}
+              {MATCH_NUMBERS.filter((n) => n !== matchNo).map((n) => (
+                <option key={n} value={`winner:${n}`}>
+                  বিজয়ী, ম্যাচ {toBn(n)}
+                </option>
+              ))}
+            </select>
+          </div>
+          <button
+            type="button"
+            disabled={busy || srcA === srcB}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                await onSaveMatchup(matchNo, decodeSource(srcA), decodeSource(srcB));
+                setEditingMatchup(false);
+              } finally {
+                setBusy(false);
+              }
+            }}
+            className="min-h-[36px] px-3.5 rounded-lg text-xs font-semibold bg-cyan-400 text-slate-950 disabled:opacity-40 cursor-pointer"
+          >
+            ম্যাচআপ সেভ করুন
+          </button>
+        </div>
+      )}
 
       {!teamA || !teamB ? (
         <div className="rounded-xl bg-white/[0.03] border border-dashed border-white/15 p-3.5 text-sm text-[#8d97c4]">
@@ -722,6 +808,19 @@ export default function AdminDashboard({
     }
   };
 
+  const handleMatchupSave = async (no: number, sourceA: MatchSource, sourceB: MatchSource) => {
+    try {
+      const updated = (await apiCall(`/api/admin/matches/${no}/matchup`, {
+        method: 'PUT',
+        body: JSON.stringify({ sourceA, sourceB }),
+      })) as PublicTournamentState;
+      setState(updated);
+      showToast('ok', `ম্যাচ ${toBn(no)}-এর দল পরিবর্তন হয়েছে`);
+    } catch (err) {
+      showToast('err', err instanceof Error ? err.message : 'পরিবর্তন করা যায়নি');
+    }
+  };
+
   const handleTeamUpdate = async (
     id: string,
     patch: { name: string; short: string; hue: number }
@@ -1236,6 +1335,7 @@ export default function AdminDashboard({
                     state={state}
                     scheduleMap={scheduleMap}
                     onSave={handleMatchSave}
+                    onSaveMatchup={handleMatchupSave}
                   />
                 ))}
               </div>
