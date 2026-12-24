@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   ArrowLeft,
+  Check,
+  Copy,
   ExternalLink,
   LogIn,
   LogOut,
@@ -62,6 +64,7 @@ export default function UserPortal({
   const [myTournaments, setMyTournaments] = useState<DynamicTournamentSummary[]>([]);
   const [loadingList, setLoadingList] = useState(false);
   const [showCreate, setShowCreate] = useState(false);
+  const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
 
   // Create tournament form
   const [title, setTitle] = useState('');
@@ -554,12 +557,33 @@ export default function UserPortal({
                 key={t.id}
                 className="rounded-2xl border border-white/12 bg-[#0e142d]/90 p-5 flex flex-col justify-between gap-4"
               >
-                <div className="space-y-1">
+                <div className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-[#ffcf4a]">
                       {toBn(t.teamCount)} দল
                     </span>
-                    <span className="text-[11px] text-[#8d97c4]">/t/{t.slug}</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const url = `${window.location.origin}/t/${t.slug}`;
+                        navigator.clipboard?.writeText(url).catch(() => {});
+                        setCopiedSlug(t.slug);
+                        setTimeout(() => setCopiedSlug(null), 2000);
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/[0.06] border border-white/12 text-[11px] text-cyan-300 hover:bg-white/10 cursor-pointer"
+                    >
+                      {copiedSlug === t.slug ? (
+                        <>
+                          <Check className="w-3 h-3 text-[#b6ff3b]" />
+                          কপি হয়েছে
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3 h-3" />
+                          পাবলিক লিংক কপি
+                        </>
+                      )}
+                    </button>
                   </div>
                   <h3 className="font-bangla-display text-lg font-bold text-white">{t.title}</h3>
                   <p className="text-xs text-[#8d97c4]">{t.venue}</p>

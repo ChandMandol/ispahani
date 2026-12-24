@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   CheckCircle2,
+  Copy,
   ExternalLink,
   Image as ImageIcon,
   RotateCcw,
@@ -652,14 +653,28 @@ export default function DynamicTournamentManage({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => onNavigate(`/t/${state.slug}`)}
-            className="min-h-[38px] px-3.5 rounded-xl bg-cyan-400 text-slate-950 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-          >
-            <ExternalLink className="w-3.5 h-3.5" />
-            পাবলিক লাইভ ভিউ
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                const url = `${window.location.origin}/t/${state.slug}`;
+                navigator.clipboard?.writeText(url).catch(() => {});
+                showToast('ok', 'পাবলিক লাইভ লিংক কপি হয়েছে');
+              }}
+              className="min-h-[38px] px-3.5 rounded-xl border border-white/15 bg-white/[0.06] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer hover:bg-white/10"
+            >
+              <Copy className="w-3.5 h-3.5 text-cyan-300" />
+              লিংক কপি করুন
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate(`/t/${state.slug}`)}
+              className="min-h-[38px] px-3.5 rounded-xl bg-cyan-400 text-slate-950 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              পাবলিক লাইভ ভিউ
+            </button>
+          </div>
         </div>
       </header>
 
