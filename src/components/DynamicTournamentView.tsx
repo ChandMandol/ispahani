@@ -145,6 +145,38 @@ export default function DynamicTournamentView({
   const [celebration, setCelebration] = useState<CelebrationEvent | null>(null);
   const prevMatchesRef = useRef<Record<number, MatchRecord> | null>(null);
   const lastUpdatedAtRef = useRef<string | null>(null);
+  const bracketWrapRef = useRef<HTMLDivElement>(null);
+  const bracketContentRef = useRef<HTMLDivElement>(null);
+  const [containerWidth, setContainerWidth] = useState<number>(() =>
+    typeof window !== 'undefined' ? window.innerWidth : 1200
+  );
+  const [contentSize, setContentSize] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
+
+  useEffect(() => {
+    const measure = () => {
+      if (bracketWrapRef.current && bracketWrapRef.current.clientWidth > 0) {
+        setContainerWidth(bracketWrapRef.current.clientWidth);
+      } else {
+        setContainerWidth(window.innerWidth);
+      }
+      if (bracketContentRef.current) {
+        const w = bracketContentRef.current.scrollWidth;
+        const h = bracketContentRef.current.scrollHeight;
+        if (w > 0 && h > 0) {
+          setContentSize((prev) => (prev.w === w && prev.h === h ? prev : { w, h }));
+        }
+      }
+    };
+    measure();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
+    if (ro && bracketWrapRef.current) ro.observe(bracketWrapRef.current);
+    if (ro && bracketContentRef.current) ro.observe(bracketContentRef.current);
+    window.addEventListener('resize', measure);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, [state]);
 
   useEffect(() => {
     let active = true;
@@ -401,45 +433,75 @@ export default function DynamicTournamentView({
         )}
       </section>
 
-      {/* Symmetric Two-Sided Knockout Bracket with Final in the Middle */}
-      <main className="flex-1 w-full mx-auto px-3 sm:px-6 py-8">
-        <div className="overflow-x-auto pb-4">
-          {(() => {
-            if (rounds.length === 0) return null;
-            const finalRound = rounds[rounds.length - 1];
-            const preRounds = rounds.slice(0, -1);
+      {/* Symmetric Two-Sided Knockout Bracket (Auto-fits screen width without zoom out) */}
+      <main ref={bracketWrapRef} className="flex-1 w-full mx-auto px-2 sm:px-5 py-6 overflow-hidden">
+        {(() => {
+          if (rounds.length === 0) return null;
+          const finalRound = rounds[rounds.length - 1];
+          const preRounds = rounds.slice(0, -1);
 
-            const leftCols = preRounds
-              .map((r) => ({
-                key: `L-${r.label}`,
-                label: r.label,
-                matches: r.matches.slice(0, Math.ceil(r.matches.length / 2)),
-              }))
-              .filter((c) => c.matches.length > 0);
+          const leftCols = preRounds
+            .map((r) => ({
+              key: `L-${r.label}`,
+              label: r.label,
+              matches: r.matches.slice(0, Math.ceil(r.matches.length / 2)),
+            }))
+            .filter((c) => c.matches.length > 0);
 
-            const rightCols = [...preRounds]
-              .reverse()
-              .map((r) => ({
-                key: `R-${r.label}`,
-                label: r.label,
-                matches: r.matches.slice(Math.ceil(r.matches.length / 2)),
-              }))
-              .filter((c) => c.matches.length > 0);
+          const rightCols = [...preRounds]
+            .reverse()
+            .map((r) => ({
+              key: `R-${r.label}`,
+              label: r.label,
+              matches: r.matches.slice(Math.ceil(r.matches.length / 2)),
+            }))
+            .filter((c) => c.matches.length > 0);
 
-            const maxRows = Math.max(
-              1,
-              ...leftCols.map((c) => c.matches.length),
-              ...rightCols.map((c) => c.matches.length)
-            );
-            const minHeightPx = Math.max(360, maxRows * 145);
+          const maxRows = Math.max(
+            1,
+            ...leftCols.map((c) => c.matches.length),
+            ...rightCols.map((c) => c.matches.length)
+          );
+          const minHeightPx = Math.max(340, maxRows * 138);
+          const totalCols = leftCols.length + 1 + rightCols.length;
+          const estimatedWidth =
+            (leftCols.length + rightCols.length) * 195 + 210 + Math.max(0, totalCols - 1) * 14;
+          const naturalWidth = contentSize.w > 0 ? contentSize.w : estimatedWidth;
+          const naturalHeight = contentSize.h > 0 ? contentSize.h : minHeightPx;
+          const availableWidth = Math.max(240, containerWidth - 16);
+          const scale =
+            naturalWidth > availableWidth
+              ? Math.max(0.22, availableWidth / naturalWidth)
+              : 1;
+          const isScaled = scale < 0.999;
 
-            return (
+          return (
+            <div
+              className="mx-auto"
+              style={
+                isScaled
+                  ? {
+                      width: Math.floor(naturalWidth * scale),
+                      height: Math.ceil(naturalHeight * scale),
+                    }
+                  : { width: 'fit-content' }
+              }
+            >
               <div
-                className="flex items-stretch justify-center gap-4 sm:gap-5 min-w-max mx-auto"
-                style={{ minHeight: `${minHeightPx}px` }}
+                ref={bracketContentRef}
+                className="flex items-stretch justify-center gap-3.5 w-max"
+                style={{
+                  minHeight: `${minHeightPx}px`,
+                  ...(isScaled
+                    ? {
+                        transform: `scale(${scale})`,
+                        transformOrigin: 'top left',
+                      }
+                    : {}),
+                }}
               >
                 {leftCols.map((col) => (
-                  <div key={col.key} className="w-[215px] flex flex-col gap-3">
+                  <div key={col.key} className="w-[195px] flex flex-col gap-3">
                     <div className="text-center">
                       <span className="inline-block px-3 py-1 rounded-full text-xs font-semibold bg-white/[0.06] border border-white/12 text-[#8d97c4]">
                         {col.label}
@@ -459,7 +521,7 @@ export default function DynamicTournamentView({
                 ))}
 
                 {/* Center Final Column */}
-                <div className="w-[230px] flex flex-col gap-3">
+                <div className="w-[210px] flex flex-col gap-3">
                   <div className="text-center">
                     <span className="inline-block px-3.5 py-1 rounded-full text-xs font-bold bg-[#ffcf4a]/15 border border-[#ffcf4a]/40 text-[#ffcf4a]">
                       {finalRound.label}
@@ -491,7 +553,7 @@ export default function DynamicTournamentView({
                 </div>
 
                 {rightCols.map((col) => (
-                  <div key={col.key} className="w-[215px] flex flex-col gap-3">
+                  <div key={col.key} className="w-[195px] flex flex-col gap-3">
                     <div className="text-center">
                       <span className="inline-block px-3 py-1 rounded-full text-xs font-semibold bg-white/[0.06] border border-white/12 text-[#8d97c4]">
                         {col.label}
@@ -510,9 +572,9 @@ export default function DynamicTournamentView({
                   </div>
                 ))}
               </div>
-            );
-          })()}
-        </div>
+            </div>
+          );
+        })()}
       </main>
 
       <footer className="mt-8 border-t border-white/10 bg-[#060a1a]/90 backdrop-blur-md">
