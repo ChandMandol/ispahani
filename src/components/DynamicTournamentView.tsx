@@ -401,30 +401,117 @@ export default function DynamicTournamentView({
         )}
       </section>
 
-      {/* Dynamic Multi-Round Knockout Bracket */}
-      <main className="flex-1 max-w-[1320px] w-full mx-auto px-4 sm:px-6 py-8">
+      {/* Symmetric Two-Sided Knockout Bracket with Final in the Middle */}
+      <main className="flex-1 w-full mx-auto px-3 sm:px-6 py-8">
         <div className="overflow-x-auto pb-4">
-          <div className="flex items-stretch gap-5 min-w-max">
-            {rounds.map((round) => (
-              <div key={round.label} className="w-[230px] flex flex-col gap-4">
-                <div className="text-center">
-                  <span className="inline-block px-3 py-1 rounded-full text-xs font-semibold bg-white/[0.06] border border-white/12 text-[#8d97c4]">
-                    {round.label}
-                  </span>
+          {(() => {
+            if (rounds.length === 0) return null;
+            const finalRound = rounds[rounds.length - 1];
+            const preRounds = rounds.slice(0, -1);
+
+            const leftCols = preRounds
+              .map((r) => ({
+                key: `L-${r.label}`,
+                label: r.label,
+                matches: r.matches.slice(0, Math.ceil(r.matches.length / 2)),
+              }))
+              .filter((c) => c.matches.length > 0);
+
+            const rightCols = [...preRounds]
+              .reverse()
+              .map((r) => ({
+                key: `R-${r.label}`,
+                label: r.label,
+                matches: r.matches.slice(Math.ceil(r.matches.length / 2)),
+              }))
+              .filter((c) => c.matches.length > 0);
+
+            const maxRows = Math.max(
+              1,
+              ...leftCols.map((c) => c.matches.length),
+              ...rightCols.map((c) => c.matches.length)
+            );
+            const minHeightPx = Math.max(360, maxRows * 145);
+
+            return (
+              <div
+                className="flex items-stretch justify-center gap-4 sm:gap-5 min-w-max mx-auto"
+                style={{ minHeight: `${minHeightPx}px` }}
+              >
+                {leftCols.map((col) => (
+                  <div key={col.key} className="w-[215px] flex flex-col gap-3">
+                    <div className="text-center">
+                      <span className="inline-block px-3 py-1 rounded-full text-xs font-semibold bg-white/[0.06] border border-white/12 text-[#8d97c4]">
+                        {col.label}
+                      </span>
+                    </div>
+                    <div className="flex-1 flex flex-col justify-around gap-3">
+                      {col.matches.map((def) => (
+                        <DynamicMatchCard
+                          key={def.matchNo}
+                          def={def}
+                          state={state}
+                          isFinal={false}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                ))}
+
+                {/* Center Final Column */}
+                <div className="w-[230px] flex flex-col gap-3">
+                  <div className="text-center">
+                    <span className="inline-block px-3.5 py-1 rounded-full text-xs font-bold bg-[#ffcf4a]/15 border border-[#ffcf4a]/40 text-[#ffcf4a]">
+                      {finalRound.label}
+                    </span>
+                  </div>
+                  <div className="flex-1 flex flex-col items-center justify-center gap-4">
+                    {state.trophyDataUrl ? (
+                      <img
+                        src={state.trophyDataUrl}
+                        alt="ট্রফি"
+                        className="w-24 h-28 object-contain drop-shadow-[0_12px_28px_rgba(255,207,74,0.35)]"
+                      />
+                    ) : (
+                      <Trophy className="w-16 h-16 text-[#ffcf4a] drop-shadow-[0_10px_24px_rgba(255,207,74,0.4)]" />
+                    )}
+
+                    {finalRound.matches.map((def) => (
+                      <div key={def.matchNo} className="w-full">
+                        <DynamicMatchCard def={def} state={state} isFinal />
+                      </div>
+                    ))}
+
+                    {championTeam && (
+                      <div className="pub-champ w-full text-center shadow-lg">
+                        🏆 চ্যাম্পিয়ন: {championTeam.name}
+                      </div>
+                    )}
+                  </div>
                 </div>
-                <div className="flex-1 flex flex-col justify-around gap-4">
-                  {round.matches.map((def) => (
-                    <DynamicMatchCard
-                      key={def.matchNo}
-                      def={def}
-                      state={state}
-                      isFinal={def.matchNo === finalMatchNo}
-                    />
-                  ))}
-                </div>
+
+                {rightCols.map((col) => (
+                  <div key={col.key} className="w-[215px] flex flex-col gap-3">
+                    <div className="text-center">
+                      <span className="inline-block px-3 py-1 rounded-full text-xs font-semibold bg-white/[0.06] border border-white/12 text-[#8d97c4]">
+                        {col.label}
+                      </span>
+                    </div>
+                    <div className="flex-1 flex flex-col justify-around gap-3">
+                      {col.matches.map((def) => (
+                        <DynamicMatchCard
+                          key={def.matchNo}
+                          def={def}
+                          state={state}
+                          isFinal={false}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
+            );
+          })()}
         </div>
       </main>
 
