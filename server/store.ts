@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { ensureDbSchema, getDbPool, isDatabaseConfigured } from './db.ts';
 import type {
   MatchRecord,
   PublicTournamentState,
@@ -80,7 +81,7 @@ async function kvCommand(command: unknown[]): Promise<unknown> {
   return data.result ?? null;
 }
 
-const SESSION_SECRET =
+export const SESSION_SECRET =
   process.env.SESSION_SECRET && process.env.SESSION_SECRET.trim().length >= 16
     ? process.env.SESSION_SECRET.trim()
     : process.env.VERCEL
@@ -92,7 +93,7 @@ const SESSION_SECRET =
           .digest('hex')
       : crypto.randomBytes(32).toString('hex');
 
-const TOKEN_TTL_MS = 12 * 60 * 60 * 1000;
+export const TOKEN_TTL_MS = 12 * 60 * 60 * 1000;
 const revokedTokens = new Map<string, number>();
 
 function ensureDirs(): void {
@@ -231,6 +232,27 @@ function normalizeLoadedState(parsed: Partial<StoredData>): StoredData {
 }
 
 async function loadState(): Promise<StoredData> {
+  if (isDatabaseConfigured()) {
+    try {
+      await ensureDbSchema();
+      const db = getDbPool();
+      const { rows } = await db.query<{ value: Partial<StoredData> }>(
+        'SELECT value FROM app_kv WHERE key = $1',
+        [KV_KEY]
+      );
+      if (rows.length > 0 && rows[0]?.value) {
+        cachedState = normalizeLoadedState(rows[0].value);
+        return cachedState;
+      }
+      cachedState = createDefaultState();
+      await saveState(cachedState);
+      return cachedState;
+    } catch (err) {
+      if (cachedState) return cachedState;
+      console.error('Postgres app_kv load failed, falling back:', err);
+    }
+  }
+
   if (getKvConfig()) {
     try {
       const raw = await kvCommand(['GET', KV_KEY]);
@@ -270,6 +292,18 @@ async function loadState(): Promise<StoredData> {
 async function saveState(state: StoredData): Promise<void> {
   state.updatedAt = new Date().toISOString();
   cachedState = state;
+
+  if (isDatabaseConfigured()) {
+    await ensureDbSchema();
+    const db = getDbPool();
+    await db.query(
+      `INSERT INTO app_kv (key, value, updated_at)
+       VALUES ($1, $2::jsonb, NOW())
+       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()`,
+      [KV_KEY, JSON.stringify(state)]
+    );
+    return;
+  }
 
   if (getKvConfig()) {
     await kvCommand(['SET', KV_KEY, JSON.stringify(state)]);
@@ -314,13 +348,13 @@ export async function needsAdminSetup(): Promise<boolean> {
   return !s.adminPasswordHash;
 }
 
-function hashPassword(password: string): string {
+export function hashPassword(password: string): string {
   const salt = crypto.randomBytes(16).toString('hex');
   const derived = crypto.scryptSync(password, salt, 64).toString('hex');
   return `${salt}:${derived}`;
 }
 
-function verifyScrypt(password: string, stored: string): boolean {
+export function verifyScrypt(password: string, stored: string): boolean {
   const parts = stored.split(':');
   if (parts.length !== 2) return false;
   const [salt, hexHash] = parts;
@@ -504,7 +538,7 @@ function detectImageType(buf: Buffer): { ext: 'png' | 'jpg' | 'webp' | 'gif'; mi
   return null;
 }
 
-function validateImageDataUrl(
+export function validateImageDataUrl(
   dataUrl: string
 ):
   | { ok: true; buf: Buffer; ext: 'png' | 'jpg' | 'webp' | 'gif'; normalizedDataUrl: string }

@@ -2,7 +2,21 @@ import 'dotenv/config';
 import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { PublicTournamentState } from '../src/types/tournament.ts';
+import type { DynamicTournamentState, PublicTournamentState, UserProfile } from '../src/types/tournament.ts';
+import {
+  createDynamicTournament,
+  deleteDynamicTournament,
+  getDynamicTournamentBySlug,
+  listTournaments,
+  loginUser,
+  registerUser,
+  setDynamicMedia,
+  setDynamicTeamLogo,
+  updateDynamicMatch,
+  updateDynamicSettings,
+  updateDynamicTeam,
+  verifyUserToken,
+} from './dynamicStore.ts';
 import {
   UPLOADS_DIR,
   changeAdminPassword,
@@ -107,6 +121,21 @@ function requireAdmin(
     return;
   }
   next();
+}
+
+function getRequestUser(req: express.Request): UserProfile | null {
+  return verifyUserToken(extractBearerToken(req));
+}
+
+function sendDynamicResult(
+  res: express.Response,
+  result: { ok: true; tournament: DynamicTournamentState } | { ok: false; error: string }
+): void {
+  if ('error' in result) {
+    res.status(400).json({ error: result.error });
+    return;
+  }
+  res.json(result.tournament);
 }
 
 export function createApiApp(): express.Express {
@@ -372,6 +401,236 @@ export function createApiApp(): express.Express {
         schedule: req.body?.schedule,
       })
     );
+  });
+
+  // ---- User Accounts & Dynamic Multi-Tournament API ----
+  app.get('/api/auth/me', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ user: getRequestUser(req) });
+  });
+
+  app.post('/api/auth/register', async (req, res) => {
+    const ip = req.ip || 'unknown';
+    if (!checkRateLimit(ip)) {
+      res.status(429).json({ error: 'অতিরিক্ত চেষ্টা করা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।' });
+      return;
+    }
+    try {
+      const result = await registerUser({
+        name: typeof req.body?.name === 'string' ? req.body.name : '',
+        email: typeof req.body?.email === 'string' ? req.body.email : '',
+        password: typeof req.body?.password === 'string' ? req.body.password : '',
+      });
+      if ('error' in result) {
+        res.status(400).json({ error: result.error });
+        return;
+      }
+      res.status(201).json({ user: result.user, token: result.token });
+    } catch {
+      res.status(500).json({ error: 'অ্যাকাউন্ট তৈরি করা যায়নি।' });
+    }
+  });
+
+  app.post('/api/auth/login', async (req, res) => {
+    const ip = req.ip || 'unknown';
+    if (!checkRateLimit(ip)) {
+      res.status(429).json({ error: 'অতিরিক্ত চেষ্টা করা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।' });
+      return;
+    }
+    try {
+      const result = await loginUser({
+        email: typeof req.body?.email === 'string' ? req.body.email : '',
+        password: typeof req.body?.password === 'string' ? req.body.password : '',
+      });
+      if ('error' in result) {
+        res.status(401).json({ error: result.error });
+        return;
+      }
+      res.json({ user: result.user, token: result.token });
+    } catch {
+      res.status(500).json({ error: 'লগইন করা যায়নি।' });
+    }
+  });
+
+  app.get('/api/tournaments', async (_req, res) => {
+    try {
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({ tournaments: await listTournaments() });
+    } catch {
+      res.status(500).json({ error: 'টুর্নামেন্ট তালিকা লোড করা যায়নি।' });
+    }
+  });
+
+  app.get('/api/my/tournaments', async (req, res) => {
+    const user = getRequestUser(req);
+    if (!user) {
+      res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
+      return;
+    }
+    try {
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({ tournaments: await listTournaments(user.id) });
+    } catch {
+      res.status(500).json({ error: 'আপনার টুর্নামেন্ট লোড করা যায়নি।' });
+    }
+  });
+
+  app.post('/api/tournaments', async (req, res) => {
+    const user = getRequestUser(req);
+    if (!user) {
+      res.status(401).json({ error: 'টুর্নামেন্ট তৈরি করতে লগইন করুন।' });
+      return;
+    }
+    try {
+      const result = await createDynamicTournament(user, {
+        title: typeof req.body?.title === 'string' ? req.body.title : '',
+        subtitle: typeof req.body?.subtitle === 'string' ? req.body.subtitle : '',
+        venue: typeof req.body?.venue === 'string' ? req.body.venue : '',
+        teamCount: Number(req.body?.teamCount),
+        teamNames: Array.isArray(req.body?.teamNames) ? req.body.teamNames : undefined,
+      });
+      if ('error' in result) {
+        res.status(400).json({ error: result.error });
+        return;
+      }
+      res.status(201).json(result.tournament);
+    } catch {
+      res.status(500).json({ error: 'টুর্নামেন্ট তৈরি করা যায়নি।' });
+    }
+  });
+
+  app.get('/api/tournaments/:slug', async (req, res) => {
+    try {
+      res.setHeader('Cache-Control', 'no-store');
+      const tournament = await getDynamicTournamentBySlug(req.params.slug);
+      if (!tournament) {
+        res.status(404).json({ error: 'টুর্নামেন্ট পাওয়া যায়নি।' });
+        return;
+      }
+      res.json(tournament);
+    } catch {
+      res.status(500).json({ error: 'টুর্নামেন্ট লোড করা যায়নি।' });
+    }
+  });
+
+  app.delete('/api/tournaments/:slug', async (req, res) => {
+    const user = getRequestUser(req);
+    if (!user) {
+      res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
+      return;
+    }
+    const result = await deleteDynamicTournament(req.params.slug, user.id);
+    if ('error' in result) {
+      res.status(400).json({ error: result.error });
+      return;
+    }
+    res.json({ ok: true });
+  });
+
+  app.put('/api/tournaments/:slug/matches/:no', async (req, res) => {
+    const user = getRequestUser(req);
+    if (!user) {
+      res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
+      return;
+    }
+    const matchNo = Number(req.params.no);
+    const body = req.body;
+    if (body === null || body?.reset === true) {
+      sendDynamicResult(res, await updateDynamicMatch(req.params.slug, user.id, matchNo, null));
+      return;
+    }
+    const sa = typeof body?.sa === 'number' && Number.isFinite(body.sa) ? body.sa : null;
+    const sb = typeof body?.sb === 'number' && Number.isFinite(body.sb) ? body.sb : null;
+    const pa = typeof body?.pa === 'number' && Number.isFinite(body.pa) ? body.pa : null;
+    const pb = typeof body?.pb === 'number' && Number.isFinite(body.pb) ? body.pb : null;
+    const done = Boolean(body?.done);
+    const w = body?.w === 0 || body?.w === 1 ? body.w : null;
+
+    sendDynamicResult(
+      res,
+      await updateDynamicMatch(req.params.slug, user.id, matchNo, { sa, sb, pa, pb, done, w })
+    );
+  });
+
+  app.put('/api/tournaments/:slug/teams/:id', async (req, res) => {
+    const user = getRequestUser(req);
+    if (!user) {
+      res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
+      return;
+    }
+    sendDynamicResult(
+      res,
+      await updateDynamicTeam(req.params.slug, user.id, req.params.id, {
+        name: req.body?.name,
+        short: req.body?.short,
+        hue: typeof req.body?.hue === 'number' ? req.body.hue : undefined,
+      })
+    );
+  });
+
+  app.post('/api/tournaments/:slug/teams/:id/logo', async (req, res) => {
+    const user = getRequestUser(req);
+    if (!user) {
+      res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
+      return;
+    }
+    const dataUrl = typeof req.body?.dataUrl === 'string' ? req.body.dataUrl : '';
+    sendDynamicResult(res, await setDynamicTeamLogo(req.params.slug, user.id, req.params.id, dataUrl));
+  });
+
+  app.delete('/api/tournaments/:slug/teams/:id/logo', async (req, res) => {
+    const user = getRequestUser(req);
+    if (!user) {
+      res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
+      return;
+    }
+    sendDynamicResult(res, await setDynamicTeamLogo(req.params.slug, user.id, req.params.id, null));
+  });
+
+  app.put('/api/tournaments/:slug/settings', async (req, res) => {
+    const user = getRequestUser(req);
+    if (!user) {
+      res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
+      return;
+    }
+    sendDynamicResult(
+      res,
+      await updateDynamicSettings(req.params.slug, user.id, {
+        title: req.body?.title,
+        subtitle: req.body?.subtitle,
+        venue: req.body?.venue,
+        schedule: req.body?.schedule,
+      })
+    );
+  });
+
+  app.post('/api/tournaments/:slug/media/:kind', async (req, res) => {
+    const user = getRequestUser(req);
+    if (!user) {
+      res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
+      return;
+    }
+    const kind = req.params.kind;
+    if (kind !== 'banner' && kind !== 'trophy' && kind !== 'logo') {
+      res.status(400).json({ error: 'অবৈধ মিডিয়া টাইপ।' });
+      return;
+    }
+    const dataUrl = typeof req.body?.dataUrl === 'string' ? req.body.dataUrl : '';
+    sendDynamicResult(res, await setDynamicMedia(req.params.slug, user.id, kind, dataUrl));
+  });
+
+  app.delete('/api/tournaments/:slug/media/:kind', async (req, res) => {
+    const user = getRequestUser(req);
+    if (!user) {
+      res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
+      return;
+    }
+    const kind = req.params.kind;
+    if (kind !== 'banner' && kind !== 'trophy' && kind !== 'logo') {
+      res.status(400).json({ error: 'অবৈধ মিডিয়া টাইপ।' });
+      return;
+    }
+    sendDynamicResult(res, await setDynamicMedia(req.params.slug, user.id, kind, null));
   });
 
   // Ensure SVG assets saved with a .png extension under /assets/aistudio render cleanly in <img>

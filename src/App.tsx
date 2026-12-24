@@ -3,14 +3,16 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import AdminDashboard from './components/AdminDashboard.tsx';
+import DynamicTournamentManage from './components/DynamicTournamentManage.tsx';
+import DynamicTournamentView from './components/DynamicTournamentView.tsx';
 import PublicTournament from './components/PublicTournament.tsx';
+import UserPortal from './components/UserPortal.tsx';
 import type { PublicTournamentState } from './types/tournament.ts';
 
-function isAdminPath(pathname: string): boolean {
-  const clean = pathname.replace(/\/+$/, '') || '/';
-  return clean === '/adminss';
+function normalizePath(pathname: string): string {
+  return pathname.replace(/\/+$/, '') || '/';
 }
 
 export default function App() {
@@ -30,45 +32,56 @@ export default function App() {
         if (data) setInitialState(data);
       })
       .catch(() => {
-        // handled inside PublicTournament / AdminDashboard
+        // handled inside PublicTournament
       });
   }, []);
 
+  const clean = normalizePath(pathname);
+  const isAdmin = clean === '/adminss';
+
   useEffect(() => {
-    const admin = isAdminPath(pathname);
     const currentUrl = `${window.location.origin}${pathname === '/' ? '/' : pathname}`;
-
     const canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
-    if (canonical && !admin) {
-      canonical.href = currentUrl;
-    }
-
+    if (canonical && !isAdmin) canonical.href = currentUrl;
     const ogUrl = document.querySelector<HTMLMetaElement>('meta[property="og:url"]');
-    if (ogUrl && !admin) {
-      ogUrl.content = currentUrl;
-    }
-
+    if (ogUrl && !isAdmin) ogUrl.content = currentUrl;
     const robots = document.querySelector<HTMLMetaElement>('meta[name="robots"]');
-    if (robots) {
-      robots.content = admin ? 'noindex, nofollow' : 'index, follow';
-    }
+    if (robots) robots.content = isAdmin ? 'noindex, nofollow' : 'index, follow';
 
-    document.title = admin
+    document.title = isAdmin
       ? 'অ্যাডমিন ড্যাশবোর্ড | আন্তবিশ্ববিদ্যালয় ফুটবল টুর্নামেন্ট-২০২৬'
       : 'ইস্পাহানি-প্রথম আলো আন্তবিশ্ববিদ্যালয় ফুটবল টুর্নামেন্ট-২০২৬';
-  }, [pathname]);
+  }, [pathname, isAdmin]);
 
-  const navigate = (to: string) => {
+  const navigate = useCallback((to: string) => {
     if (window.location.pathname !== to) {
       window.history.pushState({}, '', to);
       setPathname(to);
       window.scrollTo({ top: 0, behavior: 'auto' });
     }
-  };
+  }, []);
 
-  if (isAdminPath(pathname)) {
+  if (isAdmin) {
     return <AdminDashboard onNavigatePublic={() => navigate('/')} />;
   }
 
-  return <PublicTournament initialState={initialState} />;
+  if (clean === '/login') {
+    return <UserPortal mode="login" onNavigate={navigate} />;
+  }
+
+  if (clean === '/dashboard') {
+    return <UserPortal mode="dashboard" onNavigate={navigate} />;
+  }
+
+  const manageMatch = /^\/t\/([a-zA-Z0-9_-]+)\/manage$/.exec(clean);
+  if (manageMatch) {
+    return <DynamicTournamentManage slug={manageMatch[1]} onNavigate={navigate} />;
+  }
+
+  const viewMatch = /^\/t\/([a-zA-Z0-9_-]+)$/.exec(clean);
+  if (viewMatch) {
+    return <DynamicTournamentView slug={viewMatch[1]} onNavigate={navigate} />;
+  }
+
+  return <PublicTournament initialState={initialState} onNavigate={navigate} />;
 }

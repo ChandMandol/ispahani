@@ -53,3 +53,54 @@ export interface AuthStatusResponse {
   envManaged: boolean;
   envRequired?: boolean;
 }
+
+export interface UserProfile {
+  id: string;
+  name: string;
+  email: string;
+}
+
+export type DynamicMatchSource =
+  | { type: 'team'; teamId: string }
+  | { type: 'winner'; matchNo: number };
+
+export interface DynamicMatchDef {
+  matchNo: number;
+  roundIndex: number;
+  roundLabel: string;
+  sourceA: DynamicMatchSource;
+  sourceB: DynamicMatchSource;
+  nextMatchNo: number | null;
+}
+
+export interface DynamicTournamentSummary {
+  id: string;
+  slug: string;
+  ownerId: string;
+  ownerName: string;
+  title: string;
+  subtitle: string;
+  venue: string;
+  teamCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DynamicTournamentState {
+  id: string;
+  slug: string;
+  ownerId: string;
+  ownerName: string;
+  title: string;
+  subtitle: string;
+  venue: string;
+  teamCount: number;
+  teams: Record<string, TeamInfo>;
+  matches: Record<number, MatchRecord>;
+  bracket: DynamicMatchDef[];
+  schedule: ScheduleDay[];
+  bannerDataUrl: string | null;
+  trophyDataUrl: string | null;
+  logoDataUrl: string | null;
+  updatedAt: string;
+}

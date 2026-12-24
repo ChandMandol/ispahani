@@ -1,0 +1,601 @@
+import { useCallback, useEffect, useState } from 'react';
+import {
+  ArrowLeft,
+  ExternalLink,
+  LogIn,
+  LogOut,
+  Plus,
+  Settings,
+  Trash2,
+  Trophy,
+  UserPlus,
+  Users,
+} from 'lucide-react';
+import type {
+  DynamicTournamentState,
+  DynamicTournamentSummary,
+  UserProfile,
+} from '../types/tournament.ts';
+import { toBn } from '../utils/bracket.ts';
+
+const TOKEN_STORAGE_KEY = 'ispahani_user_token';
+
+export function getStoredUserToken(): string | null {
+  try {
+    return localStorage.getItem(TOKEN_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setStoredUserToken(token: string | null): void {
+  try {
+    if (token) localStorage.setItem(TOKEN_STORAGE_KEY, token);
+    else localStorage.removeItem(TOKEN_STORAGE_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+const PRESET_TEAM_COUNTS = [8, 9, 12, 16] as const;
+
+export default function UserPortal({
+  mode,
+  onNavigate,
+}: {
+  mode: 'login' | 'dashboard';
+  onNavigate: (to: string) => void;
+}) {
+  const [token, setToken] = useState<string | null>(() => getStoredUserToken());
+  const [user, setUser] = useState<UserProfile | null>(null);
+  const [checkingAuth, setCheckingAuth] = useState(true);
+
+  // Auth form
+  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [authBusy, setAuthBusy] = useState(false);
+
+  // Dashboard
+  const [myTournaments, setMyTournaments] = useState<DynamicTournamentSummary[]>([]);
+  const [loadingList, setLoadingList] = useState(false);
+  const [showCreate, setShowCreate] = useState(false);
+
+  // Create tournament form
+  const [title, setTitle] = useState('');
+  const [subtitle, setSubtitle] = useState('');
+  const [venue, setVenue] = useState('');
+  const [teamCount, setTeamCount] = useState<number>(9);
+  const [teamNames, setTeamNames] = useState<string[]>(() =>
+    Array.from({ length: 16 }, (_, i) => `দল ${i + 1}`)
+  );
+  const [createBusy, setCreateBusy] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
+
+  const verifySession = useCallback(async (tok: string | null) => {
+    setCheckingAuth(true);
+    try {
+      if (!tok) {
+        setUser(null);
+        return;
+      }
+      const res = await fetch('/api/auth/me', {
+        headers: { Authorization: `Bearer ${tok}` },
+        cache: 'no-store',
+      });
+      const data = (await res.json()) as { user?: UserProfile | null };
+      if (data.user) {
+        setUser(data.user);
+      } else {
+        setStoredUserToken(null);
+        setToken(null);
+        setUser(null);
+      }
+    } catch {
+      setUser(null);
+    } finally {
+      setCheckingAuth(false);
+    }
+  }, []);
+
+  const loadMyTournaments = useCallback(async (tok: string) => {
+    setLoadingList(true);
+    try {
+      const res = await fetch('/api/my/tournaments', {
+        headers: { Authorization: `Bearer ${tok}` },
+        cache: 'no-store',
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { tournaments: DynamicTournamentSummary[] };
+        setMyTournaments(data.tournaments || []);
+      }
+    } finally {
+      setLoadingList(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void verifySession(token);
+  }, [token, verifySession]);
+
+  useEffect(() => {
+    if (user && token) {
+      if (mode === 'login') {
+        onNavigate('/dashboard');
+      } else {
+        void loadMyTournaments(token);
+      }
+    }
+  }, [user, token, mode, onNavigate, loadMyTournaments]);
+
+  const handleAuthSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError(null);
+    setAuthBusy(true);
+    try {
+      const endpoint = authMode === 'register' ? '/api/auth/register' : '/api/auth/login';
+      const payload = authMode === 'register' ? { name, email, password } : { email, password };
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        user?: UserProfile;
+        token?: string;
+        error?: string;
+      };
+      if (!res.ok || !data.token || !data.user) {
+        setAuthError(data.error || 'লগইন সম্পন্ন করা যায়নি।');
+        return;
+      }
+      setStoredUserToken(data.token);
+      setToken(data.token);
+      setUser(data.user);
+      setPassword('');
+      onNavigate('/dashboard');
+    } catch {
+      setAuthError('সার্ভারের সাথে সংযোগ করা যাচ্ছে না।');
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleLogout = () => {
+    setStoredUserToken(null);
+    setToken(null);
+    setUser(null);
+    setMyTournaments([]);
+    onNavigate('/login');
+  };
+
+  const handleTeamCountChange = (count: number) => {
+    const clamped = Math.max(4, Math.min(32, count));
+    setTeamCount(clamped);
+    setTeamNames((prev) => {
+      if (prev.length >= clamped) return prev;
+      const next = [...prev];
+      for (let i = prev.length; i < clamped; i++) {
+        next.push(`দল ${i + 1}`);
+      }
+      return next;
+    });
+  };
+
+  const handleCreateSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!token) return;
+    setCreateError(null);
+    setCreateBusy(true);
+    try {
+      const res = await fetch('/api/tournaments', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          title,
+          subtitle,
+          venue,
+          teamCount,
+          teamNames: teamNames.slice(0, teamCount),
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as DynamicTournamentState & {
+        error?: string;
+      };
+      if (!res.ok || !data.slug) {
+        setCreateError(data.error || 'টুর্নামেন্ট তৈরি করা যায়নি।');
+        return;
+      }
+      setShowCreate(false);
+      setTitle('');
+      setSubtitle('');
+      setVenue('');
+      onNavigate(`/t/${data.slug}/manage`);
+    } catch {
+      setCreateError('সার্ভারে সমস্যা হয়েছে।');
+    } finally {
+      setCreateBusy(false);
+    }
+  };
+
+  const handleDelete = async (slug: string) => {
+    if (!token) return;
+    const res = await fetch(`/api/tournaments/${slug}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (res.ok) {
+      setMyTournaments((prev) => prev.filter((t) => t.slug !== slug));
+    }
+  };
+
+  if (checkingAuth) {
+    return (
+      <div className="min-h-screen flex items-center justify-center px-4">
+        <div className="w-9 h-9 rounded-full border-2 border-cyan-400/40 border-t-cyan-300 animate-spin" />
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="min-h-screen flex items-center justify-center px-4 py-10">
+        <div className="w-full max-w-md rounded-3xl border border-white/15 bg-[#0b1128]/95 p-6 sm:p-8 shadow-2xl space-y-6">
+          <div className="flex items-center justify-between">
+            <button
+              type="button"
+              onClick={() => onNavigate('/')}
+              className="inline-flex items-center gap-1.5 text-xs text-[#8d97c4] hover:text-white cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              মূল পেজে ফিরুন
+            </button>
+            <Trophy className="w-5 h-5 text-[#ffcf4a]" />
+          </div>
+
+          <div>
+            <h1 className="font-bangla-display text-2xl font-bold text-white">
+              {authMode === 'login' ? 'অ্যাকাউন্ট লগইন' : 'নতুন অ্যাকাউন্ট তৈরি করুন'}
+            </h1>
+            <p className="text-xs sm:text-sm text-[#8d97c4] mt-1">
+              লগইন করে নিজের টুর্নামেন্ট তৈরি ও লাইভ স্কোর পরিচালনা করুন।
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-white/[0.05] border border-white/10">
+            <button
+              type="button"
+              onClick={() => {
+                setAuthMode('login');
+                setAuthError(null);
+              }}
+              className={`min-h-[40px] rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center justify-center gap-1.5 ${
+                authMode === 'login'
+                  ? 'bg-gradient-to-r from-[#7c5cff] to-[#ff4fa3] text-white'
+                  : 'text-[#8d97c4] hover:text-white'
+              }`}
+            >
+              <LogIn className="w-3.5 h-3.5" />
+              লগইন
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setAuthMode('register');
+                setAuthError(null);
+              }}
+              className={`min-h-[40px] rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center justify-center gap-1.5 ${
+                authMode === 'register'
+                  ? 'bg-gradient-to-r from-[#7c5cff] to-[#ff4fa3] text-white'
+                  : 'text-[#8d97c4] hover:text-white'
+              }`}
+            >
+              <UserPlus className="w-3.5 h-3.5" />
+              রেজিস্টার
+            </button>
+          </div>
+
+          <form onSubmit={handleAuthSubmit} className="space-y-4">
+            {authMode === 'register' && (
+              <div>
+                <label className="block text-xs text-[#8d97c4] mb-1">আপনার নাম</label>
+                <input
+                  type="text"
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="যেমন: চাঁদ মণ্ডল"
+                  className="w-full min-h-[44px] rounded-xl bg-white/[0.06] border border-white/15 px-3.5 text-sm text-white focus:outline-none focus:border-cyan-400"
+                />
+              </div>
+            )}
+
+            <div>
+              <label className="block text-xs text-[#8d97c4] mb-1">ইমেইল</label>
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="name@example.com"
+                className="w-full min-h-[44px] rounded-xl bg-white/[0.06] border border-white/15 px-3.5 text-sm text-white focus:outline-none focus:border-cyan-400"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs text-[#8d97c4] mb-1">পাসওয়ার্ড</label>
+              <input
+                type="password"
+                required
+                minLength={6}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="কমপক্ষে ৬ অক্ষর"
+                className="w-full min-h-[44px] rounded-xl bg-white/[0.06] border border-white/15 px-3.5 text-sm text-white focus:outline-none focus:border-cyan-400"
+              />
+            </div>
+
+            {authError && (
+              <div className="rounded-xl bg-rose-500/15 border border-rose-400/30 px-3.5 py-2.5 text-xs text-rose-200">
+                {authError}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={authBusy}
+              className="w-full min-h-[46px] rounded-xl font-semibold text-sm bg-gradient-to-r from-[#7c5cff] to-[#ff4fa3] text-white shadow-lg cursor-pointer disabled:opacity-50"
+            >
+              {authBusy
+                ? 'অপেক্ষা করুন...'
+                : authMode === 'login'
+                  ? 'লগইন করুন'
+                  : 'অ্যাকাউন্ট তৈরি করুন'}
+            </button>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen pb-16">
+      <header className="sticky top-0 z-30 bg-[#060a1a]/90 backdrop-blur-md border-b border-white/10">
+        <div className="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => onNavigate('/')}
+              className="min-h-[38px] px-3 rounded-xl border border-white/15 bg-white/[0.05] text-xs font-medium text-white hover:bg-white/10 inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              হোম
+            </button>
+            <div className="min-w-0">
+              <div className="font-bangla-display text-sm sm:text-base font-bold text-white truncate">
+                {user.name}
+              </div>
+              <div className="text-[11px] text-[#8d97c4] truncate">{user.email}</div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="min-h-[38px] px-3 rounded-xl border border-rose-400/25 bg-rose-500/10 text-xs font-semibold text-rose-200 hover:bg-rose-500/20 inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            লগআউট
+          </button>
+        </div>
+      </header>
+
+      <main className="max-w-5xl mx-auto px-4 pt-6 space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="font-bangla-display text-2xl font-bold text-white">
+              আমার টুর্নামেন্টসমূহ
+            </h1>
+            <p className="text-xs sm:text-sm text-[#8d97c4]">
+              যেকোনো সংখ্যার (যেমন ৯ বা ১৬) দল নিয়ে ডায়নামিক নকআউট টুর্নামেন্ট তৈরি করুন।
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowCreate((v) => !v)}
+            className="min-h-[44px] px-4 py-2 rounded-xl text-sm font-semibold bg-gradient-to-r from-[#7c5cff] to-[#ff4fa3] text-white inline-flex items-center gap-2 cursor-pointer shadow-lg"
+          >
+            <Plus className="w-4 h-4" />
+            {showCreate ? 'ফর্ম বন্ধ করুন' : 'নতুন টুর্নামেন্ট তৈরি'}
+          </button>
+        </div>
+
+        {showCreate && (
+          <form
+            onSubmit={handleCreateSubmit}
+            className="rounded-2xl border border-cyan-400/25 bg-[#0e142d]/95 p-5 sm:p-6 space-y-5"
+          >
+            <h2 className="font-bangla-display text-lg font-bold text-white">
+              নতুন টুর্নামেন্ট সেটআপ
+            </h2>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div>
+                <label className="block text-xs text-[#8d97c4] mb-1">টুর্নামেন্টের নাম *</label>
+                <input
+                  type="text"
+                  required
+                  maxLength={100}
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="যেমন: বিজয় দিবস ফুটবল কাপ-২০২৬"
+                  className="w-full min-h-[44px] rounded-xl bg-white/[0.06] border border-white/15 px-3.5 text-sm text-white focus:outline-none focus:border-cyan-400"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-[#8d97c4] mb-1">ভেন্যু</label>
+                <input
+                  type="text"
+                  maxLength={120}
+                  value={venue}
+                  onChange={(e) => setVenue(e.target.value)}
+                  placeholder="যেমন: কেন্দ্রীয় মাঠ, ঢাকা"
+                  className="w-full min-h-[44px] rounded-xl bg-white/[0.06] border border-white/15 px-3.5 text-sm text-white focus:outline-none focus:border-cyan-400"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-xs text-[#8d97c4] mb-1">সাবটাইটেল (ঐচ্ছিক)</label>
+                <input
+                  type="text"
+                  maxLength={120}
+                  value={subtitle}
+                  onChange={(e) => setSubtitle(e.target.value)}
+                  placeholder="যেমন: নকআউট পর্ব · ১৬ দলের আসর"
+                  className="w-full min-h-[44px] rounded-xl bg-white/[0.06] border border-white/15 px-3.5 text-sm text-white focus:outline-none focus:border-cyan-400"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-2.5">
+              <label className="block text-xs font-semibold text-[#ffcf4a]">
+                দলের সংখ্যা নির্বাচন করুন (৪ থেকে ৩২)
+              </label>
+              <div className="flex flex-wrap items-center gap-2">
+                {PRESET_TEAM_COUNTS.map((cnt) => (
+                  <button
+                    key={cnt}
+                    type="button"
+                    onClick={() => handleTeamCountChange(cnt)}
+                    className={`min-h-[40px] px-4 rounded-xl text-xs font-bold border cursor-pointer ${
+                      teamCount === cnt
+                        ? 'bg-cyan-400 text-slate-950 border-cyan-300'
+                        : 'bg-white/[0.05] text-white border-white/15 hover:bg-white/10'
+                    }`}
+                  >
+                    {toBn(cnt)} দল
+                  </button>
+                ))}
+                <input
+                  type="number"
+                  min={4}
+                  max={32}
+                  value={teamCount}
+                  onChange={(e) => handleTeamCountChange(Number(e.target.value) || 4)}
+                  className="w-24 min-h-[40px] rounded-xl bg-white/[0.06] border border-white/15 px-3 text-sm text-center text-white focus:outline-none focus:border-cyan-400"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <div className="text-xs text-[#8d97c4]">
+                দলের নামসমূহ ({toBn(teamCount)}টি দল — পরে ড্যাশবোর্ড থেকেও পরিবর্তন ও লোগো আপলোড করা যাবে)
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                {Array.from({ length: teamCount }).map((_, idx) => (
+                  <input
+                    key={idx}
+                    type="text"
+                    maxLength={80}
+                    value={teamNames[idx] ?? ''}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setTeamNames((prev) => {
+                        const copy = [...prev];
+                        copy[idx] = val;
+                        return copy;
+                      });
+                    }}
+                    placeholder={`দল ${toBn(idx + 1)}`}
+                    className="w-full min-h-[40px] rounded-xl bg-white/[0.05] border border-white/12 px-3 text-xs sm:text-sm text-white focus:outline-none focus:border-cyan-400"
+                  />
+                ))}
+              </div>
+            </div>
+
+            {createError && (
+              <div className="rounded-xl bg-rose-500/15 border border-rose-400/30 px-3.5 py-2.5 text-xs text-rose-200">
+                {createError}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={createBusy}
+              className="min-h-[44px] px-6 py-2 rounded-xl text-sm font-semibold bg-[#b6ff3b] text-slate-950 cursor-pointer disabled:opacity-50"
+            >
+              {createBusy ? 'তৈরি হচ্ছে...' : 'টুর্নামেন্ট তৈরি করুন'}
+            </button>
+          </form>
+        )}
+
+        {loadingList ? (
+          <div className="py-12 text-center text-sm text-[#8d97c4]">লোড হচ্ছে...</div>
+        ) : myTournaments.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-white/15 bg-white/[0.03] p-10 text-center space-y-3">
+            <Users className="w-8 h-8 text-[#8d97c4] mx-auto" />
+            <div className="text-sm text-slate-200">এখনো কোনো টুর্নামেন্ট তৈরি করা হয়নি।</div>
+            <button
+              type="button"
+              onClick={() => setShowCreate(true)}
+              className="min-h-[40px] px-4 rounded-xl text-xs font-semibold bg-cyan-400 text-slate-950 cursor-pointer"
+            >
+              প্রথম টুর্নামেন্ট তৈরি করুন
+            </button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {myTournaments.map((t) => (
+              <div
+                key={t.id}
+                className="rounded-2xl border border-white/12 bg-[#0e142d]/90 p-5 flex flex-col justify-between gap-4"
+              >
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-[#ffcf4a]">
+                      {toBn(t.teamCount)} দল
+                    </span>
+                    <span className="text-[11px] text-[#8d97c4]">/t/{t.slug}</span>
+                  </div>
+                  <h3 className="font-bangla-display text-lg font-bold text-white">{t.title}</h3>
+                  <p className="text-xs text-[#8d97c4]">{t.venue}</p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-white/10">
+                  <button
+                    type="button"
+                    onClick={() => onNavigate(`/t/${t.slug}/manage`)}
+                    className="min-h-[38px] px-3.5 rounded-xl text-xs font-semibold bg-cyan-400 text-slate-950 inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Settings className="w-3.5 h-3.5" />
+                    ম্যানেজ ও স্কোর
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate(`/t/${t.slug}`)}
+                    className="min-h-[38px] px-3.5 rounded-xl text-xs font-semibold border border-white/15 bg-white/[0.06] text-white inline-flex items-center gap-1.5 cursor-pointer hover:bg-white/10"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    পাবলিক ভিউ
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(t.slug)}
+                    className="ml-auto min-h-[38px] px-3 rounded-xl text-xs text-rose-300 border border-rose-400/20 hover:bg-rose-500/10 inline-flex items-center gap-1 cursor-pointer"
+                    title="মুছে ফেলুন"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}

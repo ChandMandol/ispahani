@@ -241,8 +241,10 @@ const MOBILE_ROUNDS: { key: RoundKey; label: string; matches: number[] }[] = [
 
 export default function PublicTournament({
   initialState,
+  onNavigate,
 }: {
   initialState: PublicTournamentState | null;
+  onNavigate?: (to: string) => void;
 }) {
   const [state, setState] = useState<PublicTournamentState | null>(initialState);
   const [mobileRound, setMobileRound] = useState<RoundKey>('group');
@@ -571,6 +573,15 @@ export default function PublicTournament({
             <span className="hidden sm:inline text-xs sm:text-sm text-slate-300/85">
               চতুর্থ আসর · ২০২৬
             </span>
+            {onNavigate && (
+              <button
+                type="button"
+                onClick={() => onNavigate('/dashboard')}
+                className="min-h-[34px] px-3 py-1 rounded-xl text-xs font-semibold bg-gradient-to-r from-[#7c5cff] to-[#ff4fa3] text-white hover:opacity-95 transition-opacity cursor-pointer"
+              >
+                টুর্নামেন্ট তৈরি / লগইন
+              </button>
+            )}
           </div>
         </div>
       </header>
