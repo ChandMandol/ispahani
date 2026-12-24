@@ -1,0 +1,259 @@
+import { useEffect, useState } from 'react';
+import {
+  ArrowRight,
+  Calendar,
+  ExternalLink,
+  Layers,
+  LogIn,
+  Radio,
+  Share2,
+  Sparkles,
+  Trophy,
+  Users,
+} from 'lucide-react';
+import type { DynamicTournamentSummary } from '../types/tournament.ts';
+import { toBn } from '../utils/bracket.ts';
+import { getStoredUserToken } from './UserPortal.tsx';
+
+export default function LandingPage({
+  onNavigate,
+}: {
+  onNavigate: (to: string) => void;
+}) {
+  const [tournaments, setTournaments] = useState<DynamicTournamentSummary[]>([]);
+  const [loading, setLoading] = useState(true);
+  const isLoggedIn = Boolean(getStoredUserToken());
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/tournaments', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : { tournaments: [] }))
+      .then((data: { tournaments?: DynamicTournamentSummary[] }) => {
+        if (active) setTournaments(data.tournaments ?? []);
+      })
+      .catch(() => {
+        if (active) setTournaments([]);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  return (
+    <div className="min-h-screen flex flex-col">
+      {/* Sticky Navbar */}
+      <header className="sticky top-0 z-40 w-full bg-[#060a1a]/90 backdrop-blur-md border-b border-white/10">
+        <div className="max-w-[1160px] mx-auto px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={() => onNavigate('/')}
+            className="flex items-center gap-2.5 text-left cursor-pointer"
+          >
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#7c5cff] to-[#ff4fa3] grid place-items-center shadow-lg shrink-0">
+              <Trophy className="w-5 h-5 text-white" />
+            </div>
+            <div>
+              <div className="font-bangla-display text-sm sm:text-base font-bold text-white leading-tight">
+                লাইভ টুর্নামেন্ট হাব
+              </div>
+              <div className="text-[11px] text-[#8d97c4] hidden sm:block">
+                নকআউট ব্র্যাকেট ও লাইভ স্কোরবোর্ড
+              </div>
+            </div>
+          </button>
+
+          <div className="flex items-center gap-2 sm:gap-3">
+            <a
+              href="#live-tournaments"
+              className="hidden sm:inline-flex text-xs font-medium text-slate-300 hover:text-white px-2.5 py-1.5"
+            >
+              টুর্নামেন্টসমূহ
+            </a>
+            <button
+              type="button"
+              onClick={() => onNavigate(isLoggedIn ? '/dashboard' : '/login')}
+              className="min-h-[38px] px-3.5 rounded-xl border border-white/15 bg-white/[0.06] text-xs font-semibold text-white hover:bg-white/10 inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <LogIn className="w-3.5 h-3.5" />
+              {isLoggedIn ? 'আমার ড্যাশবোর্ড' : 'লগইন'}
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('/dashboard')}
+              className="min-h-[38px] px-4 rounded-xl text-xs font-semibold bg-gradient-to-r from-[#7c5cff] to-[#ff4fa3] text-white shadow-lg hover:opacity-95 cursor-pointer"
+            >
+              টুর্নামেন্ট তৈরি করুন
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Hero Section */}
+      <section className="relative overflow-hidden">
+        <div className="max-w-[1160px] mx-auto px-4 sm:px-6 pt-12 pb-14 sm:pt-20 sm:pb-20 text-center space-y-6">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/[0.06] border border-white/15 text-xs font-semibold text-[#ffcf4a]">
+            <Sparkles className="w-3.5 h-3.5" />
+            ৪, ৮, ১৬ অথবা ৩২ দলের ডায়নামিক নকআউট প্ল্যাটফর্ম
+          </div>
+
+          <h1 className="font-bangla-display text-3xl sm:text-5xl lg:text-6xl font-extrabold text-white leading-[1.2] max-w-4xl mx-auto text-balance">
+            নিজের ফুটবল টুর্নামেন্ট তৈরি করুন,{' '}
+            <span className="bg-gradient-to-r from-[#22d3ee] via-[#ffcf4a] to-[#ff4fa3] bg-clip-text text-transparent">
+              লাইভ স্কোর ও ব্র্যাকেট
+            </span>{' '}
+            শেয়ার করুন মুহূর্তেই
+          </h1>
+
+          <p className="text-sm sm:text-base text-slate-300/90 max-w-2xl mx-auto leading-relaxed">
+            অ্যাকাউন্ট খুলে দলের সংখ্যা নির্বাচন করুন, ম্যাচের সময় ও ভেন্যু ঠিক করুন, আর একটি পাবলিক লিংকের মাধ্যমে সব দর্শককে লাইভ গোল ও চ্যাম্পিয়ন পপ-আপসহ খেলা দেখান।
+          </p>
+
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+            <button
+              type="button"
+              onClick={() => onNavigate('/dashboard')}
+              className="min-h-[48px] px-6 py-3 rounded-2xl text-sm font-bold bg-gradient-to-r from-[#7c5cff] to-[#ff4fa3] text-white shadow-[0_12px_36px_rgba(124,92,255,0.4)] inline-flex items-center gap-2 cursor-pointer hover:opacity-95"
+            >
+              {isLoggedIn ? 'ড্যাশবোর্ডে যান' : 'ফ্রি শুরু করুন'}
+              <ArrowRight className="w-4 h-4" />
+            </button>
+            <a
+              href="#live-tournaments"
+              className="min-h-[48px] px-6 py-3 rounded-2xl text-sm font-semibold border border-white/15 bg-white/[0.06] text-white hover:bg-white/10 inline-flex items-center gap-2"
+            >
+              <Radio className="w-4 h-4 text-emerald-400" />
+              চলমান টুর্নামেন্ট দেখুন
+            </a>
+          </div>
+        </div>
+      </section>
+
+      {/* Features Grid */}
+      <section className="max-w-[1160px] w-full mx-auto px-4 sm:px-6 pb-14">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {[
+            {
+              icon: Layers,
+              color: 'text-cyan-300',
+              title: 'ডায়নামিক ব্র্যাকেট',
+              desc: '৪, ৮, ১৬ অথবা ৩২টি দল দিলে স্বয়ংক্রিয়ভাবে দুই দিকের নকআউট ব্র্যাকেট তৈরি হয়।',
+            },
+            {
+              icon: Radio,
+              color: 'text-emerald-300',
+              title: 'রিয়েল-টাইম লাইভ পপ-আপ',
+              desc: 'গোল হলে বড় GOAL! এবং ম্যাচ জিতলে WINNER! / CHAMPION! পপ-আপ সব দর্শকের স্ক্রিনে ভেসে ওঠে।',
+            },
+            {
+              icon: Calendar,
+              color: 'text-[#ffcf4a]',
+              title: 'পূর্ণ নিয়ন্ত্রণ ও সূচি',
+              desc: 'ম্যাচের দল বদলানো, তারিখ, সময়, ভেন্যু, টিম লোগো ও পেনাল্টি স্কোর সবই এডিট করা যায়।',
+            },
+            {
+              icon: Share2,
+              color: 'text-pink-300',
+              title: '১-ক্লিক পাবলিক লিংক',
+              desc: 'লগইন ছাড়াই যেকোনো দর্শক শেয়ার করা লিংকে মোবাইল বা পিসি থেকে পুরো ব্র্যাকেট দেখতে পারবে।',
+            },
+          ].map((feat) => (
+            <div
+              key={feat.title}
+              className="rounded-2xl border border-white/10 bg-[#0e142d]/80 p-5 space-y-2.5"
+            >
+              <feat.icon className={`w-6 h-6 ${feat.color}`} />
+              <h3 className="font-bangla-display text-base font-bold text-white">{feat.title}</h3>
+              <p className="text-xs sm:text-sm text-[#8d97c4] leading-relaxed">{feat.desc}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Published Tournaments List */}
+      <section
+        id="live-tournaments"
+        className="max-w-[1160px] w-full mx-auto px-4 sm:px-6 pb-16 space-y-5 flex-1"
+      >
+        <div className="flex flex-wrap items-end justify-between gap-3 border-b border-white/10 pb-3">
+          <div>
+            <h2 className="font-bangla-display text-xl sm:text-2xl font-bold text-white">
+              প্রকাশিত টুর্নামেন্টসমূহ
+            </h2>
+            <p className="text-xs sm:text-sm text-[#8d97c4]">
+              যেকোনো টুর্নামেন্টে ক্লিক করে লাইভ স্কোর ও ব্র্যাকেট দেখুন।
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('/ispahani')}
+            className="text-xs text-cyan-300 hover:underline cursor-pointer"
+          >
+            ইস্পাহানি-প্রথম আলো আসর ২০২৬ →
+          </button>
+        </div>
+
+        {loading ? (
+          <div className="py-10 text-center text-sm text-[#8d97c4]">টুর্নামেন্ট লোড হচ্ছে...</div>
+        ) : tournaments.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-white/15 bg-white/[0.03] p-10 text-center space-y-3">
+            <Users className="w-8 h-8 text-[#8d97c4] mx-auto" />
+            <div className="text-sm text-slate-200">
+              এখনো কোনো ইউজার টুর্নামেন্ট তৈরি করেনি। প্রথম টুর্নামেন্ট আপনিই তৈরি করুন!
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigate('/dashboard')}
+              className="min-h-[40px] px-5 rounded-xl text-xs font-semibold bg-cyan-400 text-slate-950 cursor-pointer"
+            >
+              টুর্নামেন্ট তৈরি করুন
+            </button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {tournaments.map((t) => (
+              <div
+                key={t.id}
+                className="rounded-2xl border border-white/12 bg-[#0e142d]/90 p-5 flex flex-col justify-between gap-4 hover:border-cyan-400/40 transition-colors"
+              >
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-semibold text-[#ffcf4a]">{toBn(t.teamCount)} দল</span>
+                    <span className="text-[#8d97c4] truncate max-w-[160px]">
+                      আয়োজক: {t.ownerName}
+                    </span>
+                  </div>
+                  <h3 className="font-bangla-display text-lg font-bold text-white leading-snug">
+                    {t.title}
+                  </h3>
+                  <p className="text-xs text-[#8d97c4] line-clamp-2">{t.venue}</p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => onNavigate(`/t/${t.slug}`)}
+                  className="w-full min-h-[40px] px-4 rounded-xl text-xs font-semibold bg-white/[0.07] hover:bg-cyan-400 hover:text-slate-950 text-white border border-white/12 inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  লাইভ ব্র্যাকেট দেখুন
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Footer */}
+      <footer className="border-t border-white/10 bg-[#060a1a]/90 backdrop-blur-md">
+        <div className="max-w-[1160px] mx-auto px-4 sm:px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#8d97c4]">
+          <div className="font-bangla-display text-sm font-bold text-white">
+            লাইভ টুর্নামেন্ট হাব
+          </div>
+          <div>© ২০২৬ · ডায়নামিক ফুটবল টুর্নামেন্ট ও লাইভ স্কোর প্ল্যাটফর্ম</div>
+        </div>
+      </footer>
+    </div>
+  );
+}

@@ -86,6 +86,8 @@ function DynamicMatchAdminCard({
   state,
   onSave,
   onSaveMatchup,
+  onSaveInfo,
+  onDeleteMatch,
 }: {
   def: DynamicMatchDef;
   state: DynamicTournamentState;
@@ -100,6 +102,11 @@ function DynamicMatchAdminCard({
     sourceA: DynamicMatchSource,
     sourceB: DynamicMatchSource
   ) => Promise<void>;
+  onSaveInfo: (
+    no: number,
+    info: { date: string; time: string; venue: string }
+  ) => Promise<void>;
+  onDeleteMatch: (no: number) => Promise<void>;
 }) {
   const [teamAId, teamBId] = resolveDynamicMatchTeams(def.matchNo, state.bracket, state.matches);
   const teamA = teamAId ? state.teams[teamAId] : null;
@@ -118,11 +125,18 @@ function DynamicMatchAdminCard({
   const [editingMatchup, setEditingMatchup] = useState(false);
   const [srcA, setSrcA] = useState<string>(() => encodeDynSource(def.sourceA));
   const [srcB, setSrcB] = useState<string>(() => encodeDynSource(def.sourceB));
+  const [editingInfo, setEditingInfo] = useState(false);
+  const [dateDraft, setDateDraft] = useState(def.date ?? '');
+  const [timeDraft, setTimeDraft] = useState(def.time ?? '');
+  const [venueDraft, setVenueDraft] = useState(def.venue ?? '');
 
   useEffect(() => {
     setSrcA(encodeDynSource(def.sourceA));
     setSrcB(encodeDynSource(def.sourceB));
-  }, [def.sourceA, def.sourceB]);
+    setDateDraft(def.date ?? '');
+    setTimeDraft(def.time ?? '');
+    setVenueDraft(def.venue ?? '');
+  }, [def.sourceA, def.sourceB, def.date, def.time, def.venue]);
 
   useEffect(() => {
     setScoreA(isValidScore(rec?.sa) ? String(rec.sa) : '');
@@ -192,16 +206,109 @@ function DynamicMatchAdminCard({
         <div className="flex items-center gap-2 text-xs font-semibold">
           <button
             type="button"
+            onClick={() => setEditingInfo((v) => !v)}
+            className="px-2.5 py-1 rounded-lg border border-white/15 bg-white/[0.05] text-[#8d97c4] hover:text-white cursor-pointer"
+          >
+            {editingInfo ? 'বন্ধ' : 'সময় ও ভেন্যু'}
+          </button>
+          <button
+            type="button"
             onClick={() => setEditingMatchup((v) => !v)}
             className="px-2.5 py-1 rounded-lg border border-white/15 bg-white/[0.05] text-[#8d97c4] hover:text-white cursor-pointer"
           >
             {editingMatchup ? 'বন্ধ' : 'দল বদলান'}
           </button>
+          {!done && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                try {
+                  await onDeleteMatch(def.matchNo);
+                } finally {
+                  setBusy(false);
+                }
+              }}
+              title="ম্যাচ ডিলিট করুন"
+              className="p-1.5 rounded-lg border border-rose-400/20 text-rose-300 hover:bg-rose-500/10 cursor-pointer disabled:opacity-40"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
+          )}
           {done && <span className="text-[#b6ff3b]">সম্পন্ন</span>}
           {isLive && <span className="text-[#22d3ee]">লাইভ চলছে</span>}
           {!done && !isLive && <span className="text-[#8d97c4]">অপেক্ষমান</span>}
         </div>
       </div>
+
+      {editingInfo && (
+        <div className="rounded-xl bg-white/[0.04] border border-amber-400/25 p-3 space-y-2.5">
+          <div className="text-xs font-semibold text-[#ffcf4a]">
+            ম্যাচের তারিখ, সময় ও ভেন্যু দিন
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <div>
+              <label className="block text-[11px] text-[#8d97c4] mb-1">তারিখ</label>
+              <input
+                type="date"
+                value={/^\d{4}-\d{2}-\d{2}$/.test(dateDraft) ? dateDraft : ''}
+                onChange={(e) => setDateDraft(e.target.value)}
+                className="w-full min-h-[38px] rounded-lg bg-[#0a0f25] border border-white/15 px-2.5 text-xs text-white [color-scheme:dark]"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] text-[#8d97c4] mb-1">সময়</label>
+              <input
+                type="time"
+                value={/^\d{2}:\d{2}$/.test(timeDraft) ? timeDraft : ''}
+                onChange={(e) => setTimeDraft(e.target.value)}
+                className="w-full min-h-[38px] rounded-lg bg-[#0a0f25] border border-white/15 px-2.5 text-xs text-white [color-scheme:dark]"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] text-[#8d97c4] mb-1">ভেন্যু / মাঠ</label>
+              <select
+                value={venueDraft}
+                onChange={(e) => setVenueDraft(e.target.value)}
+                className="w-full min-h-[38px] rounded-lg bg-[#0a0f25] border border-white/15 px-2.5 text-xs text-white"
+              >
+                <option value="">ভেন্যু নির্বাচন করুন</option>
+                {Array.from(
+                  new Set([
+                    ...(state.venues && state.venues.length > 0 ? state.venues : [state.venue]),
+                    ...(venueDraft ? [venueDraft] : []),
+                  ].filter(Boolean))
+                ).map((v) => (
+                  <option key={v} value={v}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                await onSaveInfo(def.matchNo, {
+                  date: dateDraft,
+                  time: timeDraft,
+                  venue: venueDraft,
+                });
+                setEditingInfo(false);
+              } finally {
+                setBusy(false);
+              }
+            }}
+            className="min-h-[36px] px-3.5 rounded-lg text-xs font-semibold bg-[#ffcf4a] text-slate-950 disabled:opacity-40 cursor-pointer"
+          >
+            সময় ও ভেন্যু সেভ
+          </button>
+        </div>
+      )}
 
       {editingMatchup && (
         <div className="rounded-xl bg-white/[0.04] border border-cyan-400/25 p-3 space-y-2.5">
@@ -543,6 +650,8 @@ export default function DynamicTournamentManage({
   const [titleDraft, setTitleDraft] = useState('');
   const [subtitleDraft, setSubtitleDraft] = useState('');
   const [venueDraft, setVenueDraft] = useState('');
+  const [venuesDraft, setVenuesDraft] = useState<string[]>([]);
+  const [newVenueInput, setNewVenueInput] = useState('');
 
   const bannerRef = useRef<HTMLInputElement>(null);
   const trophyRef = useRef<HTMLInputElement>(null);
@@ -573,6 +682,13 @@ export default function DynamicTournamentManage({
         setTitleDraft(data.title);
         setSubtitleDraft(data.subtitle);
         setVenueDraft(data.venue);
+        setVenuesDraft(
+          data.venues && data.venues.length > 0
+            ? data.venues
+            : data.venue
+              ? [data.venue]
+              : []
+        );
       })
       .catch((err) => {
         setError(err instanceof Error ? err.message : 'লোড করা যায়নি।');
@@ -746,6 +862,33 @@ export default function DynamicTournamentManage({
                     showToast('err', err instanceof Error ? err.message : 'পরিবর্তন করা যায়নি');
                   }
                 }}
+                onSaveInfo={async (no, info) => {
+                  try {
+                    const updated = await apiCall(
+                      `/api/tournaments/${state.slug}/matches/${no}/info`,
+                      {
+                        method: 'PUT',
+                        body: JSON.stringify(info),
+                      }
+                    );
+                    setState(updated);
+                    showToast('ok', `ম্যাচ ${toBn(no)}-এর সময় ও ভেন্যু সেভ হয়েছে`);
+                  } catch (err) {
+                    showToast('err', err instanceof Error ? err.message : 'সেভ করা যায়নি');
+                  }
+                }}
+                onDeleteMatch={async (no) => {
+                  try {
+                    const updated = await apiCall(
+                      `/api/tournaments/${state.slug}/matches/${no}`,
+                      { method: 'DELETE' }
+                    );
+                    setState(updated);
+                    showToast('ok', `ম্যাচ ${toBn(no)} ডিলিট হয়েছে`);
+                  } catch (err) {
+                    showToast('err', err instanceof Error ? err.message : 'ডিলিট করা যায়নি');
+                  }
+                }}
               />
             ))}
           </div>
@@ -813,6 +956,7 @@ export default function DynamicTournamentManage({
                       title: titleDraft,
                       subtitle: subtitleDraft,
                       venue: venueDraft,
+                      venues: venuesDraft,
                     }),
                   });
                   setState(updated);
@@ -851,6 +995,65 @@ export default function DynamicTournamentManage({
                     onChange={(e) => setSubtitleDraft(e.target.value)}
                     className="w-full min-h-[42px] rounded-xl bg-white/[0.06] border border-white/15 px-3 text-sm text-white"
                   />
+                </div>
+                <div className="sm:col-span-2 space-y-2.5 pt-2 border-t border-white/10">
+                  <label className="block text-xs font-semibold text-[#ffcf4a]">
+                    ম্যাচের জন্য একাধিক ভেন্যু যোগ করুন (প্রতি ম্যাচে সিলেক্ট করা যাবে)
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={newVenueInput}
+                      onChange={(e) => setNewVenueInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          const v = newVenueInput.trim();
+                          if (v && !venuesDraft.includes(v)) {
+                            setVenuesDraft((prev) => [...prev, v]);
+                            setNewVenueInput('');
+                          }
+                        }
+                      }}
+                      placeholder="নতুন ভেন্যু / মাঠের নাম লিখুন"
+                      className="flex-1 min-h-[40px] rounded-xl bg-white/[0.06] border border-white/15 px-3 text-sm text-white"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const v = newVenueInput.trim();
+                        if (v && !venuesDraft.includes(v)) {
+                          setVenuesDraft((prev) => [...prev, v]);
+                          setNewVenueInput('');
+                        }
+                      }}
+                      className="min-h-[40px] px-4 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/15 text-white cursor-pointer"
+                    >
+                      যোগ করুন
+                    </button>
+                  </div>
+                  {venuesDraft.length > 0 && (
+                    <div className="flex flex-wrap gap-2">
+                      {venuesDraft.map((v) => (
+                        <span
+                          key={v}
+                          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/[0.08] border border-white/15 text-xs text-white"
+                        >
+                          <span>📍 {v}</span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setVenuesDraft((prev) => prev.filter((item) => item !== v))
+                            }
+                            className="text-rose-300 hover:text-rose-200 font-bold cursor-pointer"
+                            title="সরান"
+                          >
+                            ×
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
               <button

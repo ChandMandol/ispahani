@@ -5,6 +5,7 @@ import path from 'node:path';
 import type { DynamicTournamentState, PublicTournamentState, UserProfile } from '../src/types/tournament.ts';
 import {
   createDynamicTournament,
+  deleteDynamicMatch,
   deleteDynamicTournament,
   getDynamicTournamentBySlug,
   listTournaments,
@@ -13,6 +14,7 @@ import {
   setDynamicMedia,
   setDynamicTeamLogo,
   updateDynamicMatch,
+  updateDynamicMatchInfo,
   updateDynamicMatchup,
   updateDynamicSettings,
   updateDynamicTeam,
@@ -578,6 +580,33 @@ export function createApiApp(): express.Express {
     );
   });
 
+  app.delete('/api/tournaments/:slug/matches/:no', async (req, res) => {
+    const user = getRequestUser(req);
+    if (!user) {
+      res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
+      return;
+    }
+    const matchNo = Number(req.params.no);
+    sendDynamicResult(res, await deleteDynamicMatch(req.params.slug, user.id, matchNo));
+  });
+
+  app.put('/api/tournaments/:slug/matches/:no/info', async (req, res) => {
+    const user = getRequestUser(req);
+    if (!user) {
+      res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
+      return;
+    }
+    const matchNo = Number(req.params.no);
+    sendDynamicResult(
+      res,
+      await updateDynamicMatchInfo(req.params.slug, user.id, matchNo, {
+        date: req.body?.date,
+        time: req.body?.time,
+        venue: req.body?.venue,
+      })
+    );
+  });
+
   app.put('/api/tournaments/:slug/teams/:id', async (req, res) => {
     const user = getRequestUser(req);
     if (!user) {
@@ -625,6 +654,7 @@ export function createApiApp(): express.Express {
         title: req.body?.title,
         subtitle: req.body?.subtitle,
         venue: req.body?.venue,
+        venues: Array.isArray(req.body?.venues) ? req.body.venues : undefined,
         schedule: req.body?.schedule,
       })
     );

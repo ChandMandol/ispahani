@@ -179,8 +179,8 @@ export async function createDynamicTournament(
     return { ok: false, error: 'টুর্নামেন্টের নাম ২ থেকে ১০০ অক্ষরের মধ্যে হতে হবে।' };
   }
   const teamCount = Math.floor(Number(input.teamCount));
-  if (!Number.isFinite(teamCount) || teamCount < 4 || teamCount > 32) {
-    return { ok: false, error: 'দলের সংখ্যা ৪ থেকে ৩২-এর মধ্যে হতে হবে।' };
+  if (teamCount !== 4 && teamCount !== 8 && teamCount !== 16 && teamCount !== 32) {
+    return { ok: false, error: 'দলের সংখ্যা কেবল ৪, ৮, ১৬ অথবা ৩২ হতে পারবে।' };
   }
 
   const names: string[] = [];
@@ -204,6 +204,7 @@ export async function createDynamicTournament(
     title,
     subtitle: (input.subtitle || '').trim().slice(0, 120) || `${teamCount} দলের নকআউট টুর্নামেন্ট`,
     venue: (input.venue || '').trim().slice(0, 120) || 'নির্ধারিত ভেন্যু',
+    venues: (input.venue || '').trim() ? [(input.venue || '').trim().slice(0, 120)] : ['নির্ধারিত ভেন্যু'],
     teamCount,
     teams,
     matches: {},
@@ -441,6 +442,7 @@ export async function updateDynamicSettings(
     title?: string;
     subtitle?: string;
     venue?: string;
+    venues?: string[];
     schedule?: ScheduleDay[];
   }
 ): Promise<{ ok: true; tournament: DynamicTournamentState } | { ok: false; error: string }> {
@@ -458,6 +460,16 @@ export async function updateDynamicSettings(
   }
   if (typeof input.venue === 'string') {
     state.venue = input.venue.trim().slice(0, 120);
+  }
+  if (Array.isArray(input.venues)) {
+    const unique = new Set<string>();
+    for (const v of input.venues) {
+      if (typeof v === 'string' && v.trim()) {
+        unique.add(v.trim().slice(0, 120));
+      }
+      if (unique.size >= 20) break;
+    }
+    state.venues = Array.from(unique);
   }
   if (Array.isArray(input.schedule)) {
     const validMatchNos = new Set(state.bracket.map((b) => b.matchNo));
@@ -580,5 +592,50 @@ export async function updateDynamicMatchup(
     nextNo = nextDef?.nextMatchNo ?? null;
   }
 
+  return { ok: true, tournament: await saveDynamicTournament(state) };
+}
+
+export async function updateDynamicMatchInfo(
+  slug: string,
+  userId: string,
+  matchNo: number,
+  info: { date?: string; time?: string; venue?: string }
+): Promise<{ ok: true; tournament: DynamicTournamentState } | { ok: false; error: string }> {
+  const state = await getDynamicTournamentBySlug(slug);
+  if (!state) return { ok: false, error: 'টুর্নামেন্ট পাওয়া যায়নি।' };
+  if (state.ownerId !== userId) {
+    return { ok: false, error: 'আপনার এই টুর্নামেন্ট এডিট করার অনুমতি নেই।' };
+  }
+  const def = state.bracket.find((b) => b.matchNo === matchNo);
+  if (!def) return { ok: false, error: 'অবৈধ ম্যাচ নম্বর।' };
+
+  const clean = (v: unknown, max: number) =>
+    typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : undefined;
+
+  def.date = clean(info.date, 40);
+  def.time = clean(info.time, 40);
+  def.venue = clean(info.venue, 120);
+
+  return { ok: true, tournament: await saveDynamicTournament(state) };
+}
+
+export async function deleteDynamicMatch(
+  slug: string,
+  userId: string,
+  matchNo: number
+): Promise<{ ok: true; tournament: DynamicTournamentState } | { ok: false; error: string }> {
+  const state = await getDynamicTournamentBySlug(slug);
+  if (!state) return { ok: false, error: 'টুর্নামেন্ট পাওয়া যায়নি।' };
+  if (state.ownerId !== userId) {
+    return { ok: false, error: 'আপনার এই টুর্নামেন্ট এডিট করার অনুমতি নেই।' };
+  }
+  const idx = state.bracket.findIndex((b) => b.matchNo === matchNo);
+  if (idx === -1) return { ok: false, error: 'ম্যাচটি পাওয়া যায়নি।' };
+  if (state.matches[matchNo]?.done) {
+    return { ok: false, error: 'ম্যাচ শেষ হয়ে গেছে — সম্পন্ন ম্যাচ ডিলিট করা যাবে না।' };
+  }
+
+  state.bracket.splice(idx, 1);
+  delete state.matches[matchNo];
   return { ok: true, tournament: await saveDynamicTournament(state) };
 }

@@ -74,6 +74,9 @@ export interface DynamicMatchDef {
   sourceA: DynamicMatchSource;
   sourceB: DynamicMatchSource;
   nextMatchNo: number | null;
+  date?: string;
+  time?: string;
+  venue?: string;
 }
 
 export interface DynamicTournamentSummary {
@@ -84,6 +87,7 @@ export interface DynamicTournamentSummary {
   title: string;
   subtitle: string;
   venue: string;
+  venues?: string[];
   teamCount: number;
   createdAt: string;
   updatedAt: string;
@@ -97,6 +101,7 @@ export interface DynamicTournamentState {
   title: string;
   subtitle: string;
   venue: string;
+  venues?: string[];
   teamCount: number;
   teams: Record<string, TeamInfo>;
   matches: Record<number, MatchRecord>;

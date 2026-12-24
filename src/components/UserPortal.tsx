@@ -39,7 +39,7 @@ export function setStoredUserToken(token: string | null): void {
   }
 }
 
-const PRESET_TEAM_COUNTS = [8, 9, 12, 16] as const;
+const PRESET_TEAM_COUNTS = [4, 8, 16, 32] as const;
 
 export default function UserPortal({
   mode,
@@ -70,7 +70,7 @@ export default function UserPortal({
   const [title, setTitle] = useState('');
   const [subtitle, setSubtitle] = useState('');
   const [venue, setVenue] = useState('');
-  const [teamCount, setTeamCount] = useState<number>(9);
+  const [teamCount, setTeamCount] = useState<number>(8);
   const [teamNames, setTeamNames] = useState<string[]>(() =>
     Array.from({ length: 16 }, (_, i) => `দল ${i + 1}`)
   );
@@ -399,13 +399,48 @@ export default function UserPortal({
       </header>
 
       <main className="max-w-5xl mx-auto px-4 pt-6 space-y-6">
+        {/* User Profile Card */}
+        <section className="rounded-3xl border border-white/12 bg-gradient-to-br from-[#101836]/95 to-[#0b1024]/95 p-5 sm:p-6 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+          <div className="flex items-center gap-4 min-w-0">
+            <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br from-[#7c5cff] via-[#ff4fa3] to-[#ffcf4a] p-[2px] shrink-0">
+              <div className="w-full h-full rounded-[14px] bg-[#0b1128] grid place-items-center text-xl sm:text-2xl font-extrabold text-white">
+                {user.name.trim().charAt(0).toUpperCase() || 'U'}
+              </div>
+            </div>
+            <div className="min-w-0 space-y-1">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-[11px] font-semibold text-emerald-300">
+                সক্রিয় অর্গানাইজার প্রোফাইল
+              </div>
+              <h2 className="font-bangla-display text-xl sm:text-2xl font-bold text-white truncate">
+                {user.name}
+              </h2>
+              <p className="text-xs text-[#8d97c4] truncate">{user.email}</p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
+            <div className="rounded-2xl bg-white/[0.05] border border-white/10 px-4 py-2.5 text-center min-w-[96px]">
+              <div className="text-lg font-extrabold text-[#ffcf4a] tabular-nums">
+                {toBn(myTournaments.length)}
+              </div>
+              <div className="text-[11px] text-[#8d97c4]">টুর্নামেন্ট</div>
+            </div>
+            <div className="rounded-2xl bg-white/[0.05] border border-white/10 px-4 py-2.5 text-center min-w-[96px]">
+              <div className="text-lg font-extrabold text-cyan-300 tabular-nums">
+                {toBn(myTournaments.reduce((sum, t) => sum + t.teamCount, 0))}
+              </div>
+              <div className="text-[11px] text-[#8d97c4]">মোট দল</div>
+            </div>
+          </div>
+        </section>
+
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="font-bangla-display text-2xl font-bold text-white">
               আমার টুর্নামেন্টসমূহ
             </h1>
             <p className="text-xs sm:text-sm text-[#8d97c4]">
-              যেকোনো সংখ্যার (যেমন ৯ বা ১৬) দল নিয়ে ডায়নামিক নকআউট টুর্নামেন্ট তৈরি করুন।
+              ৪, ৮, ১৬ অথবা ৩২ দল নিয়ে ডায়নামিক নকআউট টুর্নামেন্ট তৈরি করুন।
             </p>
           </div>
           <button
@@ -466,7 +501,7 @@ export default function UserPortal({
 
             <div className="space-y-2.5">
               <label className="block text-xs font-semibold text-[#ffcf4a]">
-                দলের সংখ্যা নির্বাচন করুন (৪ থেকে ৩২)
+                দলের সংখ্যা নির্বাচন করুন (৪, ৮, ১৬ অথবা ৩২)
               </label>
               <div className="flex flex-wrap items-center gap-2">
                 {PRESET_TEAM_COUNTS.map((cnt) => (
@@ -483,14 +518,6 @@ export default function UserPortal({
                     {toBn(cnt)} দল
                   </button>
                 ))}
-                <input
-                  type="number"
-                  min={4}
-                  max={32}
-                  value={teamCount}
-                  onChange={(e) => handleTeamCountChange(Number(e.target.value) || 4)}
-                  className="w-24 min-h-[40px] rounded-xl bg-white/[0.06] border border-white/15 px-3 text-sm text-center text-white focus:outline-none focus:border-cyan-400"
-                />
               </div>
             </div>
 

@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from 'react';
 import AdminDashboard from './components/AdminDashboard.tsx';
 import DynamicTournamentManage from './components/DynamicTournamentManage.tsx';
 import DynamicTournamentView from './components/DynamicTournamentView.tsx';
+import LandingPage from './components/LandingPage.tsx';
 import PublicTournament from './components/PublicTournament.tsx';
 import UserPortal from './components/UserPortal.tsx';
 import type { PublicTournamentState } from './types/tournament.ts';
@@ -83,5 +84,9 @@ export default function App() {
     return <DynamicTournamentView slug={viewMatch[1]} onNavigate={navigate} />;
   }
 
-  return <PublicTournament initialState={initialState} onNavigate={navigate} />;
+  if (clean === '/ispahani') {
+    return <PublicTournament initialState={initialState} onNavigate={navigate} />;
+  }
+
+  return <LandingPage onNavigate={navigate} />;
 }

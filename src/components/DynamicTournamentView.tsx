@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowLeft, Trophy } from 'lucide-react';
+import { ArrowLeft, GitBranch, LayoutGrid, Trophy } from 'lucide-react';
 import type {
   DynamicMatchDef,
   DynamicTournamentState,
@@ -49,6 +49,42 @@ function TeamBadge({ team }: { team: TeamInfo | null }) {
   );
 }
 
+const BN_MONTHS = [
+  'জানুয়ারি',
+  'ফেব্রুয়ারি',
+  'মার্চ',
+  'এপ্রিল',
+  'মে',
+  'জুন',
+  'জুলাই',
+  'আগস্ট',
+  'সেপ্টেম্বর',
+  'অক্টোবর',
+  'নভেম্বর',
+  'ডিসেম্বর',
+];
+
+function formatMatchDate(raw?: string): string {
+  if (!raw) return '';
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+  if (!m) return raw;
+  const monthIdx = Number(m[2]) - 1;
+  const day = Number(m[3]);
+  const monthName = BN_MONTHS[monthIdx] ?? m[2];
+  return `${toBn(day)} ${monthName} ${toBn(m[1])}`;
+}
+
+function formatMatchTime(raw?: string): string {
+  if (!raw) return '';
+  const m = /^(\d{2}):(\d{2})$/.exec(raw);
+  if (!m) return raw;
+  const h = Number(m[1]);
+  const min = m[2];
+  const period = h < 6 ? 'রাত' : h < 12 ? 'সকাল' : h < 16 ? 'দুপুর' : h < 18 ? 'বিকাল' : 'সন্ধ্যা';
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${period} ${toBn(h12)}:${toBn(min)}`;
+}
+
 function DynamicMatchCard({
   def,
   state,
@@ -82,7 +118,15 @@ function DynamicMatchCard({
   return (
     <div className={`pub-m ${isFinal ? 'pub-fin' : ''} ${isLive ? 'livec' : ''}`}>
       <div className="pub-meta">
-        <b>{def.roundLabel}</b>
+        {def.date || def.time ? (
+          <>
+            {def.date && <b>{formatMatchDate(def.date)}</b>}
+            {def.date && def.time ? ', ' : ''}
+            {formatMatchTime(def.time)}
+          </>
+        ) : (
+          <b>{def.roundLabel}</b>
+        )}
       </div>
 
       <div className={`pub-t ${teamA ? rowClass(0) : 'w'}`}>
@@ -129,6 +173,11 @@ function DynamicMatchCard({
           </span>
         )}
       </div>
+      {def.venue && (
+        <div className="text-[10px] text-[#8d97c4] text-center pt-1 px-1 truncate">
+          📍 {def.venue}
+        </div>
+      )}
     </div>
   );
 }
@@ -143,6 +192,8 @@ export default function DynamicTournamentView({
   const [state, setState] = useState<DynamicTournamentState | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [celebration, setCelebration] = useState<CelebrationEvent | null>(null);
+  const [viewMode, setViewMode] = useState<'bracket' | 'cards'>('bracket');
+  const [selectedRound, setSelectedRound] = useState<number | 'all'>('all');
   const prevMatchesRef = useRef<Record<number, MatchRecord> | null>(null);
   const lastUpdatedAtRef = useRef<string | null>(null);
   const bracketWrapRef = useRef<HTMLDivElement>(null);
@@ -176,7 +227,7 @@ export default function DynamicTournamentView({
       ro?.disconnect();
       window.removeEventListener('resize', measure);
     };
-  }, [state]);
+  }, [state, viewMode]);
 
   useEffect(() => {
     let active = true;
@@ -431,10 +482,99 @@ export default function DynamicTournamentView({
             🏆 চ্যাম্পিয়ন: {championTeam.name}
           </div>
         )}
+
+        {/* View Mode Switcher (Default: Flow Chart <-> Card View) */}
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+          <div className="inline-flex p-1 rounded-2xl bg-white/[0.05] border border-white/12 w-full sm:w-auto">
+            <button
+              type="button"
+              onClick={() => setViewMode('bracket')}
+              className={`flex-1 sm:flex-none min-h-[40px] px-4 py-1.5 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+                viewMode === 'bracket'
+                  ? 'bg-gradient-to-r from-[#7c5cff] to-[#ff4fa3] text-white shadow-md'
+                  : 'text-[#8d97c4] hover:text-white'
+              }`}
+            >
+              <GitBranch className="w-4 h-4" />
+              ফ্লো চার্ট
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('cards')}
+              className={`flex-1 sm:flex-none min-h-[40px] px-4 py-1.5 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+                viewMode === 'cards'
+                  ? 'bg-gradient-to-r from-[#7c5cff] to-[#ff4fa3] text-white shadow-md'
+                  : 'text-[#8d97c4] hover:text-white'
+              }`}
+            >
+              <LayoutGrid className="w-4 h-4" />
+              কার্ড ভিউ
+            </button>
+          </div>
+
+          {viewMode === 'cards' && rounds.length > 1 && (
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 w-full sm:w-auto">
+              <button
+                type="button"
+                onClick={() => setSelectedRound('all')}
+                className={`shrink-0 min-h-[36px] px-3 rounded-xl text-xs font-semibold border cursor-pointer ${
+                  selectedRound === 'all'
+                    ? 'bg-cyan-400 text-slate-950 border-cyan-300'
+                    : 'bg-white/[0.05] text-[#8d97c4] border-white/10 hover:text-white'
+                }`}
+              >
+                সব রাউন্ড
+              </button>
+              {rounds.map((r, idx) => (
+                <button
+                  key={r.label}
+                  type="button"
+                  onClick={() => setSelectedRound(idx)}
+                  className={`shrink-0 min-h-[36px] px-3 rounded-xl text-xs font-semibold border cursor-pointer ${
+                    selectedRound === idx
+                      ? 'bg-cyan-400 text-slate-950 border-cyan-300'
+                      : 'bg-white/[0.05] text-[#8d97c4] border-white/10 hover:text-white'
+                  }`}
+                >
+                  {r.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       </section>
 
-      {/* Symmetric Two-Sided Knockout Bracket (Auto-fits screen width without zoom out) */}
-      <main ref={bracketWrapRef} className="flex-1 w-full mx-auto px-2 sm:px-5 py-6 overflow-hidden">
+      {viewMode === 'cards' ? (
+        <main className="flex-1 max-w-[1200px] w-full mx-auto px-4 sm:px-6 py-6 space-y-8">
+          {rounds
+            .map((r, idx) => ({ ...r, idx }))
+            .filter((r) => selectedRound === 'all' || r.idx === selectedRound)
+            .map((round) => (
+              <div key={round.label} className="space-y-3.5">
+                <div className="flex items-center justify-between border-b border-white/10 pb-2">
+                  <h2 className="font-bangla-display text-base sm:text-lg font-bold text-[#ffcf4a]">
+                    {round.label}
+                  </h2>
+                  <span className="text-xs text-[#8d97c4]">
+                    {toBn(round.matches.length)}টি ম্যাচ
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {round.matches.map((def) => (
+                    <DynamicMatchCard
+                      key={def.matchNo}
+                      def={def}
+                      state={state}
+                      isFinal={def.matchNo === finalMatchNo}
+                    />
+                  ))}
+                </div>
+              </div>
+            ))}
+        </main>
+      ) : (
+        /* Symmetric Two-Sided Knockout Bracket (Auto-fits screen width without zoom out) */
+        <main ref={bracketWrapRef} className="flex-1 w-full mx-auto px-2 sm:px-5 py-6 overflow-hidden">
         {(() => {
           if (rounds.length === 0) return null;
           const finalRound = rounds[rounds.length - 1];
@@ -576,6 +716,7 @@ export default function DynamicTournamentView({
           );
         })()}
       </main>
+      )}
 
       <footer className="mt-8 border-t border-white/10 bg-[#060a1a]/90 backdrop-blur-md">
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#8d97c4]">
