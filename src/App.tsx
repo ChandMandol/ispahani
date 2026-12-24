@@ -50,9 +50,11 @@ export default function App() {
     if (robots) robots.content = isAdmin ? 'noindex, nofollow' : 'index, follow';
 
     document.title = isAdmin
-      ? 'অ্যাডমিন ড্যাশবোর্ড | আন্তবিশ্ববিদ্যালয় ফুটবল টুর্নামেন্ট-২০২৬'
-      : 'ইস্পাহানি-প্রথম আলো আন্তবিশ্ববিদ্যালয় ফুটবল টুর্নামেন্ট-২০২৬';
-  }, [pathname, isAdmin]);
+      ? 'অ্যাডমিন ড্যাশবোর্ড | KhelaLive'
+      : clean === '/ispahani'
+        ? 'ইস্পাহানি-প্রথম আলো আন্তবিশ্ববিদ্যালয় ফুটবল টুর্নামেন্ট-২০২৬'
+        : 'KhelaLive — লাইভ টুর্নামেন্ট ও নকআউট ব্র্যাকেট';
+  }, [pathname, isAdmin, clean]);
 
   const navigate = useCallback((to: string) => {
     if (window.location.pathname !== to) {

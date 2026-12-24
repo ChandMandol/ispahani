@@ -56,8 +56,8 @@ export default function LandingPage({
               <Trophy className="w-5 h-5 text-white" />
             </div>
             <div>
-              <div className="font-bangla-display text-sm sm:text-base font-bold text-white leading-tight">
-                লাইভ টুর্নামেন্ট হাব
+              <div className="font-bangla-display text-base sm:text-lg font-extrabold text-white leading-tight tracking-wide">
+                KhelaLive
               </div>
               <div className="text-[11px] text-[#8d97c4] hidden sm:block">
                 নকআউট ব্র্যাকেট ও লাইভ স্কোরবোর্ড
@@ -248,10 +248,10 @@ export default function LandingPage({
       {/* Footer */}
       <footer className="border-t border-white/10 bg-[#060a1a]/90 backdrop-blur-md">
         <div className="max-w-[1160px] mx-auto px-4 sm:px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#8d97c4]">
-          <div className="font-bangla-display text-sm font-bold text-white">
-            লাইভ টুর্নামেন্ট হাব
+          <div className="font-bangla-display text-base font-extrabold text-white">
+            KhelaLive
           </div>
-          <div>© ২০২৬ · ডায়নামিক ফুটবল টুর্নামেন্ট ও লাইভ স্কোর প্ল্যাটফর্ম</div>
+          <div>© ২০২৬ KhelaLive · ডায়নামিক টুর্নামেন্ট ও লাইভ স্কোর প্ল্যাটফর্ম</div>
         </div>
       </footer>
     </div>
