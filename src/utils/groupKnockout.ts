@@ -70,10 +70,25 @@ function getKnockoutRoundLabel(participantsCount: number): string {
 }
 
 function buildCrossSeededSlots(groups: GroupDef[], qualifiersPerGroup: number): DynamicMatchSource[] {
+  const total = groups.length * qualifiersPerGroup;
+  const pow2 = total >= 2 ? Math.pow(2, Math.ceil(Math.log2(total))) : total;
   const slots: DynamicMatchSource[] = [];
+
   if (qualifiersPerGroup === 1) {
     for (const g of groups) {
       slots.push({ type: 'group_rank', groupId: g.id, rank: 1 });
+    }
+    return slots;
+  }
+
+  // When total is not a power of 2, place group winners (rank 1) first so they get direct byes,
+  // and cross-pair remaining qualifiers across different groups for the play-off round.
+  if (pow2 > total) {
+    for (let r = 1; r <= qualifiersPerGroup; r++) {
+      const orderedGroups = r % 2 === 1 ? groups : [...groups].reverse();
+      for (const g of orderedGroups) {
+        slots.push({ type: 'group_rank', groupId: g.id, rank: r });
+      }
     }
     return slots;
   }
