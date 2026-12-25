@@ -8,9 +8,7 @@ import AdminDashboard from './components/AdminDashboard.tsx';
 import DynamicTournamentManage from './components/DynamicTournamentManage.tsx';
 import DynamicTournamentView from './components/DynamicTournamentView.tsx';
 import LandingPage from './components/LandingPage.tsx';
-import PublicTournament from './components/PublicTournament.tsx';
 import UserPortal from './components/UserPortal.tsx';
-import type { PublicTournamentState } from './types/tournament.ts';
 
 function normalizePath(pathname: string): string {
   return pathname.replace(/\/+$/, '') || '/';
@@ -18,23 +16,11 @@ function normalizePath(pathname: string): string {
 
 export default function App() {
   const [pathname, setPathname] = useState<string>(() => window.location.pathname);
-  const [initialState, setInitialState] = useState<PublicTournamentState | null>(null);
 
   useEffect(() => {
     const onPopState = () => setPathname(window.location.pathname);
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
-  }, []);
-
-  useEffect(() => {
-    fetch('/api/tournament', { cache: 'no-store' })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data: PublicTournamentState | null) => {
-        if (data) setInitialState(data);
-      })
-      .catch(() => {
-        // handled inside PublicTournament
-      });
   }, []);
 
   const clean = normalizePath(pathname);
@@ -50,11 +36,9 @@ export default function App() {
     if (robots) robots.content = isAdmin ? 'noindex, nofollow' : 'index, follow';
 
     document.title = isAdmin
-      ? 'অ্যাডমিন ড্যাশবোর্ড | KhelaLive'
-      : clean === '/ispahani'
-        ? 'ইস্পাহানি-প্রথম আলো আন্তবিশ্ববিদ্যালয় ফুটবল টুর্নামেন্ট-২০২৬'
-        : 'KhelaLive — লাইভ টুর্নামেন্ট ও নকআউট ব্র্যাকেট';
-  }, [pathname, isAdmin, clean]);
+      ? 'সুপার অ্যাডমিন | KhelaLive'
+      : 'KhelaLive — লাইভ টুর্নামেন্ট ও নকআউট ব্র্যাকেট';
+  }, [pathname, isAdmin]);
 
   const navigate = useCallback((to: string) => {
     if (window.location.pathname !== to) {
@@ -84,10 +68,6 @@ export default function App() {
   const viewMatch = /^\/t\/([a-zA-Z0-9_-]+)$/.exec(clean);
   if (viewMatch) {
     return <DynamicTournamentView slug={viewMatch[1]} onNavigate={navigate} />;
-  }
-
-  if (clean === '/ispahani') {
-    return <PublicTournament initialState={initialState} onNavigate={navigate} />;
   }
 
   return <LandingPage onNavigate={navigate} />;

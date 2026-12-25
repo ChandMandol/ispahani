@@ -198,13 +198,6 @@ export default function LandingPage({
               যেকোনো টুর্নামেন্টে ক্লিক করে লাইভ স্কোর ও ব্র্যাকেট দেখুন।
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => onNavigate('/ispahani')}
-            className="text-xs text-cyan-300 hover:underline cursor-pointer"
-          >
-            ইস্পাহানি-প্রথম আলো আসর ২০২৬ →
-          </button>
         </div>
 
         {(() => {
