@@ -200,10 +200,14 @@ export default function LandingPage({
 
       {/* Hero Section */}
       <section className="relative overflow-hidden">
-        <div className="max-w-[1160px] mx-auto px-3 sm:px-6 pt-8 pb-10 sm:pt-20 sm:pb-20 text-center space-y-5 sm:space-y-6">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/[0.06] border border-white/15 text-xs font-semibold text-[#ffcf4a]">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[680px] h-[340px] rounded-full opacity-30 blur-3xl bg-gradient-to-r from-[#7c5cff] via-[#22d3ee] to-[#ff4fa3]"
+        />
+        <div className="relative max-w-[1160px] mx-auto px-3 sm:px-6 pt-10 pb-12 sm:pt-20 sm:pb-20 text-center space-y-5 sm:space-y-6">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/[0.06] border border-white/15 text-xs font-semibold text-[#ffcf4a] shadow-sm">
             <Sparkles className="w-3.5 h-3.5" />
-            ৪, ৮, ১৬ অথবা ৩২ দলের ডায়নামিক নকআউট প্ল্যাটফর্ম
+            ডায়নামিক নকআউট ও গ্রুপ পয়েন্ট টেবিল প্ল্যাটফর্ম
           </div>
 
           <h1 className="font-bangla-display text-3xl sm:text-5xl lg:text-6xl font-extrabold text-white leading-[1.2] max-w-4xl mx-auto text-balance">
@@ -215,7 +219,7 @@ export default function LandingPage({
           </h1>
 
           <p className="text-sm sm:text-base text-slate-300/90 max-w-2xl mx-auto leading-relaxed">
-            অ্যাকাউন্ট খুলে দলের সংখ্যা নির্বাচন করুন, ম্যাচের সময় ও ভেন্যু ঠিক করুন, আর একটি পাবলিক লিংকের মাধ্যমে সব দর্শককে লাইভ গোল ও চ্যাম্পিয়ন পপ-আপসহ খেলা দেখান।
+            নকআউট অথবা গ্রুপ + পয়েন্ট টেবিল মোড বেছে নিন, দলের খেলোয়াড় ও সূচি সাজান, আর একটি পাবলিক লিংকের মাধ্যমে সব দর্শককে লাইভ গোল, সাউন্ড ও চ্যাম্পিয়ন পপ-আপসহ খেলা দেখান।
           </p>
 
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
@@ -245,33 +249,39 @@ export default function LandingPage({
             {
               icon: Layers,
               color: 'text-cyan-300',
-              title: 'ডায়নামিক ব্র্যাকেট',
-              desc: '৪, ৮, ১৬ অথবা ৩২টি দল দিলে স্বয়ংক্রিয়ভাবে দুই দিকের নকআউট ব্র্যাকেট তৈরি হয়।',
+              bg: 'bg-cyan-500/15 border-cyan-400/25',
+              title: 'নকআউট ও গ্রুপ পয়েন্ট টেবিল',
+              desc: 'সরাসরি নকআউট অথবা গ্রুপ পয়েন্ট টেবিল শেষে সেরা দল নিয়ে স্বয়ংক্রিয় নকআউট ব্র্যাকেট তৈরি হয়।',
             },
             {
               icon: Radio,
               color: 'text-emerald-300',
+              bg: 'bg-emerald-500/15 border-emerald-400/25',
               title: 'রিয়েল-টাইম লাইভ পপ-আপ',
-              desc: 'গোল হলে বড় GOAL! এবং ম্যাচ জিতলে WINNER! / CHAMPION! পপ-আপ সব দর্শকের স্ক্রিনে ভেসে ওঠে।',
+              desc: 'গোল হলে বড় GOAL! কনফেটি ও সাউন্ড এবং ম্যাচ জিতলে WINNER! / CHAMPION! পপ-আপ সব দর্শকের স্ক্রিনে ভেসে ওঠে।',
             },
             {
               icon: Calendar,
               color: 'text-[#ffcf4a]',
-              title: 'পূর্ণ নিয়ন্ত্রণ ও সূচি',
-              desc: 'ম্যাচের দল বদলানো, তারিখ, সময়, ভেন্যু, টিম লোগো ও পেনাল্টি স্কোর সবই এডিট করা যায়।',
+              bg: 'bg-amber-500/15 border-amber-400/25',
+              title: 'পূর্ণ নিয়ন্ত্রণ ও লাইনআপ',
+              desc: 'খেলোয়াড়, লাইনআপ, গোল অ্যাসিস্ট, MOTM, দল বদলানো, তারিখ, সময় ও ভেন্যু সবই নিয়ন্ত্রণ করা যায়।',
             },
             {
               icon: Share2,
               color: 'text-pink-300',
+              bg: 'bg-pink-500/15 border-pink-400/25',
               title: '১-ক্লিক পাবলিক লিংক',
-              desc: 'লগইন ছাড়াই যেকোনো দর্শক শেয়ার করা লিংকে মোবাইল বা পিসি থেকে পুরো ব্র্যাকেট দেখতে পারবে।',
+              desc: 'লগইন ছাড়াই যেকোনো দর্শক শেয়ার করা লিংকে মোবাইল বা পিসি থেকে পুরো ব্র্যাকেট ও টেবিল দেখতে পারবে।',
             },
           ].map((feat) => (
             <div
               key={feat.title}
-              className="rounded-2xl border border-white/10 bg-[#0e142d]/80 p-5 space-y-2.5"
+              className="rounded-2xl border border-white/10 bg-[#0e142d]/85 hover:border-white/25 hover:-translate-y-0.5 transition-all p-5 space-y-3 shadow-lg"
             >
-              <feat.icon className={`w-6 h-6 ${feat.color}`} />
+              <div className={`w-10 h-10 rounded-xl border grid place-items-center ${feat.bg}`}>
+                <feat.icon className={`w-5 h-5 ${feat.color}`} />
+              </div>
               <h3 className="font-bangla-display text-base font-bold text-white">{feat.title}</h3>
               <p className="text-xs sm:text-sm text-[#8d97c4] leading-relaxed">{feat.desc}</p>
             </div>
@@ -369,18 +379,25 @@ export default function LandingPage({
             {tournaments.map((t) => (
               <div
                 key={t.id}
-                className="rounded-2xl border border-white/12 bg-[#0e142d]/90 p-5 flex flex-col justify-between gap-4 hover:border-cyan-400/40 transition-colors"
+                className="rounded-2xl border border-white/12 bg-[#0e142d]/90 p-5 flex flex-col justify-between gap-4 hover:border-cyan-400/45 hover:-translate-y-0.5 transition-all shadow-lg"
               >
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-semibold text-[#ffcf4a]">{toBn(t.teamCount)} দল</span>
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5 text-xs">
+                    <div className="flex items-center gap-1.5">
+                      <span className="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/30 text-[11px] font-semibold text-[#ffcf4a]">
+                        {toBn(t.teamCount)} দল
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-400/25 text-[10px] font-semibold text-cyan-200">
+                        {t.format === 'group_knockout' ? 'গ্রুপ + নকআউট' : 'নকআউট'}
+                      </span>
+                    </div>
                     {(t.liveMatches?.length ?? 0) > 0 ? (
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-semibold">
                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                         লাইভ ({toBn(t.liveMatches!.length)})
                       </span>
                     ) : (
-                      <span className="text-[#8d97c4] truncate max-w-[160px]">
+                      <span className="text-[#8d97c4] truncate max-w-[140px]">
                         আয়োজক: {t.ownerName}
                       </span>
                     )}
