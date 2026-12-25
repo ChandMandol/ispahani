@@ -98,7 +98,7 @@ export default function UserPortal({
   const [passErr, setPassErr] = useState<string | null>(null);
 
   // Create tournament form
-  const [format, setFormat] = useState<'knockout' | 'group_knockout'>('knockout');
+  const [format, setFormat] = useState<'knockout' | 'group_knockout' | null>(null);
   const [title, setTitle] = useState('');
   const [subtitle, setSubtitle] = useState('');
   const [venue, setVenue] = useState('');
@@ -356,6 +356,7 @@ export default function UserPortal({
         return;
       }
       setDashTab('tournaments');
+      setFormat(null);
       setTitle('');
       setSubtitle('');
       setVenue('');
@@ -1106,6 +1107,8 @@ export default function UserPortal({
               </div>
             </div>
 
+            {format !== null && (
+              <>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
                 <label className="block text-xs text-[#8d97c4] mb-1">টুর্নামেন্টের নাম *</label>
@@ -1366,6 +1369,8 @@ export default function UserPortal({
             >
               {createBusy ? 'তৈরি হচ্ছে...' : 'টুর্নামেন্ট তৈরি করুন'}
             </button>
+              </>
+            )}
           </form>
         )}
 
