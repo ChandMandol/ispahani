@@ -196,6 +196,8 @@ function DynamicMatchAdminCard({
     state.halfMinutes ?? 45,
     state.etHalfMinutes ?? 15
   );
+  const fullEtMinutes = (state.halfMinutes ?? 45) * 2 + (state.etHalfMinutes ?? 15) * 2;
+  const isEt2TimeEnded = !done && rec?.period === 'ET2' && elapsedMinute > fullEtMinutes;
 
   useEffect(() => {
     if (teamAId && (!evTeamId || (evTeamId !== teamAId && evTeamId !== teamBId))) {
@@ -524,11 +526,13 @@ function DynamicMatchAdminCard({
             </button>
           )}
 
-          {isDraw && (showPenalty || hasAnyPen || rec?.period === 'PEN') && (
+          {isDraw && (showPenalty || hasAnyPen || rec?.period === 'PEN' || isEt2TimeEnded) && (
             <div className="bg-amber-500/10 border border-amber-400/25 rounded-xl p-3 space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-amber-200">
-                  স্কোর সমান — টাইব্রেকার / পেনাল্টি স্কোর দিন
+                  {isEt2TimeEnded || rec?.period === 'PEN'
+                    ? 'মোট সময় শেষ — এখন পেনাল্টি / টাইব্রেকার স্কোর দিন'
+                    : 'স্কোর সমান — টাইব্রেকার / পেনাল্টি স্কোর দিন'}
                 </span>
                 {!hasAnyPen && (
                   <button

@@ -204,7 +204,7 @@ export function getMatchElapsedClock(
   if (!rec || (!rec.startedAt && !rec.elapsedSeconds && !rec.done)) return '';
   if (rec.period === 'HT') return 'হাফটাইম';
   if (rec.period === 'ET_HT') return 'ET হাফটাইম';
-  if (rec.period === 'PEN') return 'পেনাল্টি';
+  if (rec.period === 'PEN') return 'সময় শেষ · এখন পেনাল্টি';
 
   const totalSec = getMatchElapsedSeconds(rec, nowMs);
   const mins = Math.floor(totalSec / 60);
@@ -232,7 +232,10 @@ export function getMatchElapsedClock(
     return formatExtra(half * 2 + etHalf);
   }
   if (!rec.done && period === 'ET2' && mins >= half * 2 + etHalf * 2) {
-    return formatExtra(half * 2 + etHalf * 2);
+    if (rec.sa === rec.sb) {
+      return 'সময় শেষ · এখন পেনাল্টি';
+    }
+    return `সময় শেষ (${toBn(half * 2 + etHalf * 2)}')`;
   }
 
   const mm = String(mins).padStart(2, '0');
