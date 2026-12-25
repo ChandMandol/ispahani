@@ -184,6 +184,7 @@ function DynamicMatchAdminCard({
   const [evCardType, setEvCardType] = useState<'yellow' | 'red'>('yellow');
   const [evMinute, setEvMinute] = useState<string>('1');
   const [evAssistPlayerId, setEvAssistPlayerId] = useState<string>('');
+  const [confirmReset, setConfirmReset] = useState(false);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   useEffect(() => {
@@ -748,7 +749,7 @@ function DynamicMatchAdminCard({
               <button
                 type="button"
                 disabled={busy}
-                onClick={() => handleAction('reset')}
+                onClick={() => setConfirmReset((v) => !v)}
                 className="min-h-[36px] sm:min-h-[42px] px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl text-[11px] sm:text-xs text-rose-300 border border-rose-400/20 hover:bg-rose-500/10 cursor-pointer inline-flex items-center gap-1"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
@@ -756,6 +757,35 @@ function DynamicMatchAdminCard({
               </button>
             )}
           </div>
+
+          {confirmReset && (hasScore || done) && (
+            <div className="rounded-xl bg-rose-500/15 border border-rose-400/35 p-3 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-medium text-rose-200">
+                ম্যাচ {toBn(def.matchNo)}-এর স্কোর ও সময় রিসেট করতে চান?
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={async () => {
+                    setConfirmReset(false);
+                    await handleAction('reset');
+                  }}
+                  className="min-h-[32px] px-3 rounded-lg text-xs font-semibold bg-rose-500 text-white hover:bg-rose-600 cursor-pointer disabled:opacity-40"
+                >
+                  হ্যাঁ, রিসেট করুন
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => setConfirmReset(false)}
+                  className="min-h-[32px] px-2.5 rounded-lg text-xs border border-white/15 bg-white/[0.06] text-slate-200 hover:bg-white/10 cursor-pointer"
+                >
+                  বাতিল
+                </button>
+              </div>
+            </div>
+          )}
 
           {showEvents && (
             <div className="rounded-2xl bg-white/[0.04] border border-white/15 p-3.5 space-y-3">
