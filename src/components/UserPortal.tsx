@@ -99,7 +99,6 @@ export default function UserPortal({
   const [groupCount, setGroupCount] = useState<number>(2);
   const [qualifiersPerGroup, setQualifiersPerGroup] = useState<number>(2);
   const [legsPerMatchup, setLegsPerMatchup] = useState<1 | 2>(1);
-  const [knockoutStyle, setKnockoutStyle] = useState<'power2' | 'playoff'>('power2');
   const [teamGroups, setTeamGroups] = useState<number[]>(() =>
     Array.from({ length: 32 }, (_, i) => i % 2)
   );
@@ -1000,14 +999,19 @@ export default function UserPortal({
                       onChange={(e) => {
                         const val = Math.max(4, Math.min(32, Number(e.target.value) || 4));
                         handleTeamCountChange(val);
-                        const maxGc = Math.max(2, Math.floor(val / 2));
-                        const nextGc = Math.min(groupCount, maxGc);
+                        const validGcs = [2, 4, 8].filter((gc) => val >= gc * 2);
+                        const nextGc = validGcs.includes(groupCount) ? groupCount : validGcs[0] ?? 2;
                         if (nextGc !== groupCount) {
                           setGroupCount(nextGc);
                           setTeamGroups(Array.from({ length: 32 }, (_, i) => i % nextGc));
                         }
                         const maxQ = Math.max(1, Math.floor(val / nextGc));
-                        if (qualifiersPerGroup > maxQ) setQualifiersPerGroup(maxQ);
+                        const validQs = [1, 2, 4].filter(
+                          (q) => q <= maxQ && [2, 4, 8, 16, 32].includes(nextGc * q)
+                        );
+                        if (validQs.length > 0 && !validQs.includes(qualifiersPerGroup)) {
+                          setQualifiersPerGroup(validQs[0]);
+                        }
                       }}
                       className="w-full min-h-[40px] rounded-xl bg-[#0a0f25] border border-white/15 px-3 text-sm text-white"
                     />
@@ -1021,20 +1025,16 @@ export default function UserPortal({
                         setGroupCount(gc);
                         setTeamGroups(Array.from({ length: 32 }, (_, i) => i % gc));
                         const maxQ = Math.max(1, Math.floor(teamCount / gc));
-                        const validPower2 = [1, 2, 3, 4].filter(
+                        const validPower2 = [1, 2, 4].filter(
                           (q) => q <= maxQ && [2, 4, 8, 16, 32].includes(gc * q)
                         );
-                        if (knockoutStyle === 'power2' && validPower2.length === 0) {
-                          setKnockoutStyle('playoff');
-                        } else if (knockoutStyle === 'power2' && !validPower2.includes(qualifiersPerGroup)) {
+                        if (validPower2.length > 0 && !validPower2.includes(qualifiersPerGroup)) {
                           setQualifiersPerGroup(validPower2[0]);
-                        } else if (qualifiersPerGroup > maxQ) {
-                          setQualifiersPerGroup(maxQ);
                         }
                       }}
                       className="w-full min-h-[40px] rounded-xl bg-[#0a0f25] border border-white/15 px-3 text-sm text-white"
                     >
-                      {[2, 3, 4, 6, 8]
+                      {[2, 4, 8]
                         .filter((gc) => teamCount >= gc * 2)
                         .map((gc) => (
                           <option key={gc} value={gc}>
@@ -1052,19 +1052,28 @@ export default function UserPortal({
                       onChange={(e) => setQualifiersPerGroup(Number(e.target.value))}
                       className="w-full min-h-[40px] rounded-xl bg-[#0a0f25] border border-white/15 px-3 text-sm text-white"
                     >
-                      {[1, 2, 3, 4]
-                        .filter((q) => {
-                          if (q > Math.floor(teamCount / groupCount)) return false;
-                          if (knockoutStyle === 'power2') {
-                            return [2, 4, 8, 16, 32].includes(groupCount * q);
-                          }
-                          return groupCount * q >= 2;
-                        })
-                        .map((q) => (
-                          <option key={q} value={q}>
-                            শীর্ষ {toBn(q)} দল (মোট {toBn(groupCount * q)})
-                          </option>
-                        ))}
+                      {[1, 2, 4]
+                        .filter(
+                          (q) =>
+                            q <= Math.floor(teamCount / groupCount) &&
+                            [2, 4, 8, 16, 32].includes(groupCount * q)
+                        )
+                        .map((q) => {
+                          const tot = groupCount * q;
+                          const stageLabel =
+                            tot === 2
+                              ? 'ফাইনাল'
+                              : tot === 4
+                                ? 'সেমিফাইনাল'
+                                : tot === 8
+                                  ? 'কোয়ার্টার'
+                                  : `রাউন্ড অব ${toBn(tot)}`;
+                          return (
+                            <option key={q} value={q}>
+                              শীর্ষ {toBn(q)} দল ({toBn(tot)} দল → {stageLabel})
+                            </option>
+                          );
+                        })}
                     </select>
                   </div>
                   <div>
@@ -1079,53 +1088,16 @@ export default function UserPortal({
                     </select>
                   </div>
                 </div>
-
-                {/* Knockout Progression Style Selector */}
-                <div className="space-y-1.5">
-                  <label className="block text-[11px] font-semibold text-[#ffcf4a]">
-                    ২য় রাউন্ডে (নকআউটে) যাওয়ার নিয়ম
-                  </label>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setKnockoutStyle('power2');
-                        const maxQ = Math.max(1, Math.floor(teamCount / groupCount));
-                        const validP2 = [1, 2, 3, 4].filter(
-                          (q) => q <= maxQ && [2, 4, 8, 16, 32].includes(groupCount * q)
-                        );
-                        if (validP2.length > 0 && !validP2.includes(qualifiersPerGroup)) {
-                          setQualifiersPerGroup(validP2[0]);
-                        }
-                      }}
-                      className={`px-3 py-2 rounded-xl border text-left text-xs cursor-pointer ${
-                        knockoutStyle === 'power2'
-                          ? 'bg-cyan-400/15 border-cyan-400 text-white'
-                          : 'bg-[#0a0f25] border-white/12 text-[#8d97c4] hover:text-white'
-                      }`}
-                    >
-                      <div className="font-bold">২-এর ঘাত (২, ৪, ৮, ১৬ দল)</div>
-                      <div className="text-[10px] opacity-80">সব উত্তীর্ণ দল সরাসরি নকআউটে</div>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setKnockoutStyle('playoff')}
-                      className={`px-3 py-2 rounded-xl border text-left text-xs cursor-pointer ${
-                        knockoutStyle === 'playoff'
-                          ? 'bg-cyan-400/15 border-cyan-400 text-white'
-                          : 'bg-[#0a0f25] border-white/12 text-[#8d97c4] hover:text-white'
-                      }`}
-                    >
-                      <div className="font-bold">শীর্ষ দল সরাসরি + বাকিদের ক্রস প্লে-অফ</div>
-                      <div className="text-[10px] opacity-80">
-                        গ্রুপের শীর্ষ দল পরের রাউন্ডে, বাকিরা অন্য গ্রুপের সাথে খেলে উঠবে
-                      </div>
-                    </button>
-                  </div>
-                </div>
-
                 <div className="text-xs text-cyan-300 bg-cyan-500/10 border border-cyan-400/25 rounded-xl px-3 py-2">
-                  {toBn(groupCount)}টি গ্রুপ · প্রতি গ্রুপে ~{toBn(Math.floor(teamCount / groupCount))}টি দল · প্রতিটি গ্রুপ থেকে শীর্ষ {toBn(qualifiersPerGroup)}টি দল (মোট {toBn(groupCount * qualifiersPerGroup)} দল) নকআউট পর্বে যাবে।
+                  {toBn(groupCount)}টি গ্রুপ · সমান ভাগ না হলে একটি গ্রুপে ১টি দল বেশি থাকবে · প্রতিটি গ্রুপ থেকে শীর্ষ {toBn(qualifiersPerGroup)}টি দল (মোট {toBn(groupCount * qualifiersPerGroup)} দল →{' '}
+                  {groupCount * qualifiersPerGroup === 2
+                    ? 'ফাইনাল'
+                    : groupCount * qualifiersPerGroup === 4
+                      ? 'সেমিফাইনাল'
+                      : groupCount * qualifiersPerGroup === 8
+                        ? 'কোয়ার্টার ফাইনাল'
+                        : `রাউন্ড অব ${toBn(groupCount * qualifiersPerGroup)}`}
+                  ) নকআউট পর্বে যাবে।
                 </div>
               </div>
             )}
