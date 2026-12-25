@@ -213,6 +213,7 @@ export async function createDynamicTournament(
     venue?: string;
     teamCount: number;
     teamNames?: string[];
+    teamGroupIndices?: number[];
     format?: TournamentFormat;
     groupCount?: number;
     qualifiersPerGroup?: number;
@@ -266,6 +267,33 @@ export async function createDynamicTournament(
     }
     const teams = createInitialTeams(names);
     const teamIds = Object.keys(teams);
+    let groups = buildDefaultGroups(teamIds, groupCount);
+    if (
+      Array.isArray(input.teamGroupIndices) &&
+      input.teamGroupIndices.length === teamCount
+    ) {
+      const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+      const customGroups = Array.from({ length: groupCount }, (_, idx) => ({
+        id: `g${idx + 1}`,
+        name: `গ্রুপ ${LETTERS[idx] ?? String(idx + 1)}`,
+        teamIds: [] as string[],
+      }));
+      for (let i = 0; i < teamCount; i++) {
+        const gIdx = Math.floor(Number(input.teamGroupIndices[i]));
+        if (!Number.isFinite(gIdx) || gIdx < 0 || gIdx >= groupCount) {
+          return { ok: false, error: 'দলের গ্রুপ নির্বাচন সঠিক নয়।' };
+        }
+        customGroups[gIdx].teamIds.push(teamIds[i]);
+      }
+      const minRequired = Math.max(2, qualifiersPerGroup);
+      if (customGroups.some((g) => g.teamIds.length < minRequired)) {
+        return {
+          ok: false,
+          error: `প্রতিটি গ্রুপে কমপক্ষে ${minRequired}টি করে দল রাখতে হবে।`,
+        };
+      }
+      groups = customGroups;
+    }
     groupConfig = {
       groupCount,
       qualifiersPerGroup,
@@ -273,7 +301,7 @@ export async function createDynamicTournament(
       winPoints,
       drawPoints,
       lossPoints,
-      groups: buildDefaultGroups(teamIds, groupCount),
+      groups,
     };
     const bracket = generateGroupKnockoutBracket(groupConfig);
     const id = crypto.randomUUID();

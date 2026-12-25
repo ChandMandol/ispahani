@@ -99,6 +99,9 @@ export default function UserPortal({
   const [groupCount, setGroupCount] = useState<number>(2);
   const [qualifiersPerGroup, setQualifiersPerGroup] = useState<number>(2);
   const [legsPerMatchup, setLegsPerMatchup] = useState<1 | 2>(1);
+  const [teamGroups, setTeamGroups] = useState<number[]>(() =>
+    Array.from({ length: 32 }, (_, i) => i % 2)
+  );
   const [teamNames, setTeamNames] = useState<string[]>(() =>
     Array.from({ length: 16 }, (_, i) => `দল ${i + 1}`)
   );
@@ -329,7 +332,12 @@ export default function UserPortal({
           teamNames: teamNames.slice(0, teamCount),
           format,
           ...(format === 'group_knockout'
-            ? { groupCount, qualifiersPerGroup, legsPerMatchup }
+            ? {
+                groupCount,
+                qualifiersPerGroup,
+                legsPerMatchup,
+                teamGroupIndices: teamGroups.slice(0, teamCount),
+              }
             : {}),
         }),
       });
@@ -1002,6 +1010,7 @@ export default function UserPortal({
                       onChange={(e) => {
                         const gc = Number(e.target.value);
                         setGroupCount(gc);
+                        setTeamGroups(Array.from({ length: 32 }, (_, i) => i % gc));
                         const validQuals = [1, 2, 3, 4].filter(
                           (q) =>
                             q <= Math.floor(teamCount / gc) &&
@@ -1063,27 +1072,73 @@ export default function UserPortal({
             )}
 
             <div className="space-y-2">
-              <div className="text-xs text-[#8d97c4]">
-                দলের নামসমূহ ({toBn(teamCount)}টি দল — পরে ড্যাশবোর্ড থেকেও পরিবর্তন ও লোগো আপলোড করা যাবে)
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-xs text-[#8d97c4]">
+                  দলের নামসমূহ ({toBn(teamCount)}টি দল — পরে ড্যাশবোর্ড থেকেও পরিবর্তন ও লোগো আপলোড করা যাবে)
+                </div>
+                {format === 'group_knockout' && (
+                  <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                    {Array.from({ length: groupCount }).map((_, gIdx) => {
+                      const cnt = teamGroups
+                        .slice(0, teamCount)
+                        .filter((g) => g === gIdx).length;
+                      const minReq = Math.max(2, qualifiersPerGroup);
+                      const ok = cnt >= minReq;
+                      return (
+                        <span
+                          key={gIdx}
+                          className={`px-2 py-0.5 rounded-full border ${
+                            ok
+                              ? 'bg-emerald-500/15 border-emerald-400/30 text-emerald-200'
+                              : 'bg-rose-500/15 border-rose-400/35 text-rose-200'
+                          }`}
+                        >
+                          গ্রুপ {String.fromCharCode(65 + gIdx)}: {toBn(cnt)} দল
+                        </span>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
                 {Array.from({ length: teamCount }).map((_, idx) => (
-                  <input
-                    key={idx}
-                    type="text"
-                    maxLength={80}
-                    value={teamNames[idx] ?? ''}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setTeamNames((prev) => {
-                        const copy = [...prev];
-                        copy[idx] = val;
-                        return copy;
-                      });
-                    }}
-                    placeholder={`দল ${toBn(idx + 1)}`}
-                    className="w-full min-h-[40px] rounded-xl bg-white/[0.05] border border-white/12 px-3 text-xs sm:text-sm text-white focus:outline-none focus:border-cyan-400"
-                  />
+                  <div key={idx} className="flex items-center gap-1.5">
+                    <input
+                      type="text"
+                      maxLength={80}
+                      value={teamNames[idx] ?? ''}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setTeamNames((prev) => {
+                          const copy = [...prev];
+                          copy[idx] = val;
+                          return copy;
+                        });
+                      }}
+                      placeholder={`দল ${toBn(idx + 1)}`}
+                      className="flex-1 min-w-0 min-h-[40px] rounded-xl bg-white/[0.05] border border-white/12 px-3 text-xs sm:text-sm text-white focus:outline-none focus:border-cyan-400"
+                    />
+                    {format === 'group_knockout' && (
+                      <select
+                        value={teamGroups[idx] ?? idx % groupCount}
+                        onChange={(e) => {
+                          const gVal = Number(e.target.value);
+                          setTeamGroups((prev) => {
+                            const copy = [...prev];
+                            copy[idx] = gVal;
+                            return copy;
+                          });
+                        }}
+                        className="min-h-[40px] rounded-xl bg-[#0a0f25] border border-white/15 px-2 text-xs text-cyan-300 font-semibold shrink-0"
+                      >
+                        {Array.from({ length: groupCount }).map((_, gIdx) => (
+                          <option key={gIdx} value={gIdx}>
+                            গ্রুপ {String.fromCharCode(65 + gIdx)}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
                 ))}
               </div>
             </div>

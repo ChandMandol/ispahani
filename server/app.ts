@@ -632,6 +632,9 @@ export function createApiApp(): express.Express {
         venue: typeof req.body?.venue === 'string' ? req.body.venue : '',
         teamCount: Number(req.body?.teamCount),
         teamNames: Array.isArray(req.body?.teamNames) ? req.body.teamNames : undefined,
+        teamGroupIndices: Array.isArray(req.body?.teamGroupIndices)
+          ? req.body.teamGroupIndices.map((x: unknown) => Number(x))
+          : undefined,
         format: req.body?.format === 'group_knockout' ? 'group_knockout' : 'knockout',
         groupCount: req.body?.groupCount !== undefined ? Number(req.body.groupCount) : undefined,
         qualifiersPerGroup:
