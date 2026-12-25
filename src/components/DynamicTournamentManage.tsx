@@ -554,126 +554,98 @@ function DynamicMatchAdminCard({
             </div>
           )}
 
-          <div className="flex flex-wrap gap-2 pt-2">
-            {!rec?.startedAt && !rec?.elapsedSeconds && !done && (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={async () => {
-                  setBusy(true);
-                  try {
-                    await onStartMatch(def.matchNo);
-                  } finally {
-                    setBusy(false);
-                  }
-                }}
-                className="min-h-[42px] px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 hover:bg-emerald-500/30 cursor-pointer inline-flex items-center gap-1.5"
-              >
-                <Play className="w-3.5 h-3.5" />
-                খেলা শুরু
-              </button>
-            )}
-            {(rec?.startedAt || (rec?.elapsedSeconds ?? 0) > 0) && (
-              <>
-                <span className="min-h-[42px] px-3 py-2 rounded-xl text-xs font-bold bg-cyan-500/15 border border-cyan-400/30 text-cyan-200 inline-flex items-center gap-1.5 tabular-nums">
-                  <Clock className="w-3.5 h-3.5" />
-                  {elapsedClock}
-                </span>
-                {!done && (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={async () => {
-                      setBusy(true);
-                      try {
-                        await onTogglePauseMatch(def.matchNo, !rec?.paused);
-                      } finally {
-                        setBusy(false);
-                      }
-                    }}
-                    className={`min-h-[42px] px-3 py-2 rounded-xl text-xs font-semibold border cursor-pointer inline-flex items-center gap-1.5 ${
-                      rec?.paused
-                        ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-200'
-                        : 'bg-amber-500/15 border-amber-400/35 text-amber-200'
-                    }`}
-                  >
-                    {rec?.paused ? (
-                      <>
-                        <Play className="w-3.5 h-3.5" />
-                        চালু
-                      </>
-                    ) : (
-                      <>
-                        <Pause className="w-3.5 h-3.5" />
-                        থামান
-                      </>
-                    )}
-                  </button>
-                )}
-                {!done && (!rec?.period || rec.period === '1H') && (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => onSetPeriod(def.matchNo, 'HT')}
-                    className="min-h-[42px] px-3 py-2 rounded-xl text-xs font-semibold border border-purple-400/35 bg-purple-500/15 text-purple-200 cursor-pointer"
-                  >
-                    হাফটাইম
-                  </button>
-                )}
-                {!done && rec?.period === 'HT' && (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => onSetPeriod(def.matchNo, '2H')}
-                    className="min-h-[42px] px-3 py-2 rounded-xl text-xs font-semibold border border-cyan-400/40 bg-cyan-500/20 text-cyan-200 cursor-pointer"
-                  >
-                    ২য় অর্ধ শুরু ({toBn(state.halfMinutes ?? 45)}&apos;)
-                  </button>
-                )}
-                {!done && rec?.period === '2H' && isDraw && (
-                  <>
+          {/* Match Clock & Period Control Strip */}
+          <div className="rounded-xl bg-white/[0.04] border border-white/10 p-2.5 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              {!rec?.startedAt && !rec?.elapsedSeconds && !done ? (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={async () => {
+                    setBusy(true);
+                    try {
+                      await onStartMatch(def.matchNo);
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                  className="min-h-[36px] px-3.5 rounded-lg text-xs font-semibold bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 hover:bg-emerald-500/30 cursor-pointer inline-flex items-center gap-1.5"
+                >
+                  <Play className="w-3.5 h-3.5" />
+                  খেলা শুরু
+                </button>
+              ) : (
+                <>
+                  <span className="min-h-[36px] px-3 rounded-lg text-xs font-bold bg-cyan-500/15 border border-cyan-400/30 text-cyan-200 inline-flex items-center gap-1.5 tabular-nums">
+                    <Clock className="w-3.5 h-3.5" />
+                    {elapsedClock}
+                  </span>
+                  {!done && rec?.period !== 'HT' && rec?.period !== 'ET_HT' && rec?.period !== 'PEN' && (
                     <button
                       type="button"
                       disabled={busy}
-                      onClick={() => onSetPeriod(def.matchNo, 'ET1')}
-                      className="min-h-[42px] px-3 py-2 rounded-xl text-xs font-semibold border border-indigo-400/40 bg-indigo-500/20 text-indigo-200 cursor-pointer"
-                    >
-                      এক্সট্রা টাইম (ET ১ম অর্ধ)
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => {
-                        setShowPenalty(true);
-                        void onSetPeriod(def.matchNo, 'PEN');
+                      onClick={async () => {
+                        setBusy(true);
+                        try {
+                          await onTogglePauseMatch(def.matchNo, !rec?.paused);
+                        } finally {
+                          setBusy(false);
+                        }
                       }}
-                      className="min-h-[42px] px-3 py-2 rounded-xl text-xs font-semibold border border-amber-400/40 bg-amber-500/20 text-amber-200 cursor-pointer"
+                      className={`min-h-[36px] px-3 rounded-lg text-xs font-semibold border cursor-pointer inline-flex items-center gap-1.5 ${
+                        rec?.paused
+                          ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-200'
+                          : 'bg-amber-500/15 border-amber-400/35 text-amber-200'
+                      }`}
                     >
-                      সরাসরি পেনাল্টি
+                      {rec?.paused ? (
+                        <>
+                          <Play className="w-3.5 h-3.5" />
+                          চালু
+                        </>
+                      ) : (
+                        <>
+                          <Pause className="w-3.5 h-3.5" />
+                          থামান
+                        </>
+                      )}
                     </button>
-                  </>
-                )}
-                {!done && rec?.period === 'ET1' && (
+                  )}
+                </>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              {!done && (rec?.startedAt || (rec?.elapsedSeconds ?? 0) > 0) && (!rec?.period || rec.period === '1H') && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => onSetPeriod(def.matchNo, 'HT')}
+                  className="min-h-[36px] px-3 rounded-lg text-xs font-semibold border border-purple-400/35 bg-purple-500/15 text-purple-200 cursor-pointer"
+                >
+                  হাফটাইম
+                </button>
+              )}
+              {!done && rec?.period === 'HT' && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => onSetPeriod(def.matchNo, '2H')}
+                  className="min-h-[36px] px-3 rounded-lg text-xs font-semibold border border-cyan-400/40 bg-cyan-500/20 text-cyan-200 cursor-pointer"
+                >
+                  ২য় অর্ধ শুরু ({toBn(state.halfMinutes ?? 45)}&apos;)
+                </button>
+              )}
+              {!done && rec?.period === '2H' && isDraw && (
+                <>
                   <button
                     type="button"
                     disabled={busy}
-                    onClick={() => onSetPeriod(def.matchNo, 'ET_HT')}
-                    className="min-h-[42px] px-3 py-2 rounded-xl text-xs font-semibold border border-purple-400/35 bg-purple-500/15 text-purple-200 cursor-pointer"
+                    onClick={() => onSetPeriod(def.matchNo, 'ET1')}
+                    className="min-h-[36px] px-3 rounded-lg text-xs font-semibold border border-indigo-400/40 bg-indigo-500/20 text-indigo-200 cursor-pointer"
                   >
-                    ET হাফটাইম
+                    এক্সট্রা টাইম (ET)
                   </button>
-                )}
-                {!done && rec?.period === 'ET_HT' && (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => onSetPeriod(def.matchNo, 'ET2')}
-                    className="min-h-[42px] px-3 py-2 rounded-xl text-xs font-semibold border border-cyan-400/40 bg-cyan-500/20 text-cyan-200 cursor-pointer"
-                  >
-                    ET ২য় অর্ধ শুরু ({toBn((state.halfMinutes ?? 45) * 2 + (state.etHalfMinutes ?? 15))}&apos;)
-                  </button>
-                )}
-                {!done && rec?.period === 'ET2' && isDraw && (
                   <button
                     type="button"
                     disabled={busy}
@@ -681,13 +653,50 @@ function DynamicMatchAdminCard({
                       setShowPenalty(true);
                       void onSetPeriod(def.matchNo, 'PEN');
                     }}
-                    className="min-h-[42px] px-3 py-2 rounded-xl text-xs font-semibold border border-amber-400/40 bg-amber-500/20 text-amber-200 cursor-pointer"
+                    className="min-h-[36px] px-3 rounded-lg text-xs font-semibold border border-amber-400/40 bg-amber-500/20 text-amber-200 cursor-pointer"
                   >
-                    পেনাল্টি শুটআউট
+                    সরাসরি পেনাল্টি
                   </button>
-                )}
-              </>
-            )}
+                </>
+              )}
+              {!done && rec?.period === 'ET1' && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => onSetPeriod(def.matchNo, 'ET_HT')}
+                  className="min-h-[36px] px-3 rounded-lg text-xs font-semibold border border-purple-400/35 bg-purple-500/15 text-purple-200 cursor-pointer"
+                >
+                  ET হাফটাইম
+                </button>
+              )}
+              {!done && rec?.period === 'ET_HT' && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => onSetPeriod(def.matchNo, 'ET2')}
+                  className="min-h-[36px] px-3 rounded-lg text-xs font-semibold border border-cyan-400/40 bg-cyan-500/20 text-cyan-200 cursor-pointer"
+                >
+                  ET ২য় অর্ধ ({toBn((state.halfMinutes ?? 45) * 2 + (state.etHalfMinutes ?? 15))}&apos;)
+                </button>
+              )}
+              {!done && rec?.period === 'ET2' && isDraw && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    setShowPenalty(true);
+                    void onSetPeriod(def.matchNo, 'PEN');
+                  }}
+                  className="min-h-[36px] px-3 rounded-lg text-xs font-semibold border border-amber-400/40 bg-amber-500/20 text-amber-200 cursor-pointer"
+                >
+                  পেনাল্টি শুটআউট
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Primary Match Actions */}
+          <div className="flex flex-wrap gap-2">
             <button
               type="button"
               onClick={() => setShowEvents((v) => !v)}
