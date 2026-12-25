@@ -1270,9 +1270,12 @@ export async function loginWithGoogle(
     exp?: string;
   };
   try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 5000);
     const resp = await fetch(
-      `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`
-    );
+      `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`,
+      { signal: ctrl.signal }
+    ).finally(() => clearTimeout(timer));
     if (!resp.ok) {
       return { ok: false, error: 'Google টোকেন যাচাই করা যায়নি।' };
     }
@@ -1283,6 +1286,9 @@ export async function loginWithGoogle(
 
   if (info.aud !== clientId) {
     return { ok: false, error: 'Google Client ID মিলছে না।' };
+  }
+  if (info.exp && Number(info.exp) * 1000 <= Date.now()) {
+    return { ok: false, error: 'Google টোকেনের মেয়াদ শেষ হয়েছে।' };
   }
   const verified = info.email_verified === true || info.email_verified === 'true';
   const email = typeof info.email === 'string' ? info.email.trim().toLowerCase() : '';

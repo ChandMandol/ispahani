@@ -76,6 +76,11 @@ const RATE_MAX_ATTEMPTS = 12;
 
 function checkRateLimit(ip: string): boolean {
   const now = Date.now();
+  if (loginAttempts.size > 5000) {
+    for (const [k, v] of loginAttempts.entries()) {
+      if (now > v.resetAt) loginAttempts.delete(k);
+    }
+  }
   const entry = loginAttempts.get(ip);
   if (!entry || now > entry.resetAt) {
     loginAttempts.set(ip, { count: 1, resetAt: now + RATE_WINDOW_MS });
@@ -150,6 +155,22 @@ async function getRequestUser(req: express.Request): Promise<UserProfile | null>
   return verifyActiveUserToken(extractBearerToken(req));
 }
 
+async function requireReadyUser(
+  req: express.Request,
+  res: express.Response
+): Promise<UserProfile | null> {
+  const user = await getRequestUser(req);
+  if (!user) {
+    res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
+    return null;
+  }
+  if (user.needsPasswordSetup) {
+    res.status(403).json({ error: 'প্রথমে আপনার অ্যাকাউন্টের পাসওয়ার্ড সেট করুন।' });
+    return null;
+  }
+  return user;
+}
+
 function sendDynamicResult(
   res: express.Response,
   result: { ok: true; tournament: DynamicTournamentState } | { ok: false; error: string }
@@ -163,11 +184,18 @@ function sendDynamicResult(
 
 export function createApiApp(): express.Express {
   const app = express();
+  app.disable('x-powered-by');
   app.set('trust proxy', 1);
 
   app.use((_req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+    if (isProd) {
+      res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    }
     next();
   });
 
@@ -327,6 +355,11 @@ export function createApiApp(): express.Express {
   });
 
   app.post('/api/admin/auth/change-password', requireAdmin, async (req, res) => {
+    const ip = req.ip || 'unknown';
+    if (!checkRateLimit(ip)) {
+      res.status(429).json({ error: 'অতিরিক্ত চেষ্টা করা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।' });
+      return;
+    }
     const currentPassword =
       typeof req.body?.currentPassword === 'string' ? req.body.currentPassword : '';
     const newPassword = typeof req.body?.newPassword === 'string' ? req.body.newPassword : '';
@@ -486,11 +519,8 @@ export function createApiApp(): express.Express {
   });
 
   app.put('/api/auth/profile', async (req, res) => {
-    const user = await getRequestUser(req);
-    if (!user) {
-      res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
-      return;
-    }
+    const user = await requireReadyUser(req, res);
+    if (!user) return;
     const result = await updateUserProfile(
       user.id,
       typeof req.body?.name === 'string' ? req.body.name : ''
@@ -503,11 +533,13 @@ export function createApiApp(): express.Express {
   });
 
   app.post('/api/auth/change-password', async (req, res) => {
-    const user = await getRequestUser(req);
-    if (!user) {
-      res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
+    const ip = req.ip || 'unknown';
+    if (!checkRateLimit(ip)) {
+      res.status(429).json({ error: 'অতিরিক্ত চেষ্টা করা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।' });
       return;
     }
+    const user = await requireReadyUser(req, res);
+    if (!user) return;
     const result = await changeUserPassword(
       user.id,
       typeof req.body?.currentPassword === 'string' ? req.body.currentPassword : '',
@@ -521,11 +553,13 @@ export function createApiApp(): express.Express {
   });
 
   app.post('/api/auth/set-initial-password', async (req, res) => {
-    const user = await getRequestUser(req);
-    if (!user) {
-      res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
+    const ip = req.ip || 'unknown';
+    if (!checkRateLimit(ip)) {
+      res.status(429).json({ error: 'অতিরিক্ত চেষ্টা করা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।' });
       return;
     }
+    const user = await requireReadyUser(req, res);
+    if (!user) return;
     const result = await setInitialUserPassword(
       user.id,
       typeof req.body?.password === 'string' ? req.body.password : '',
@@ -575,11 +609,8 @@ export function createApiApp(): express.Express {
   });
 
   app.get('/api/my/tournaments', async (req, res) => {
-    const user = await getRequestUser(req);
-    if (!user) {
-      res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
-      return;
-    }
+    const user = await requireReadyUser(req, res);
+    if (!user) return;
     try {
       res.setHeader('Cache-Control', 'no-store');
       res.json({ tournaments: await listTournaments(user.id) });
@@ -589,11 +620,8 @@ export function createApiApp(): express.Express {
   });
 
   app.post('/api/tournaments', async (req, res) => {
-    const user = await getRequestUser(req);
-    if (!user) {
-      res.status(401).json({ error: 'টুর্নামেন্ট তৈরি করতে লগইন করুন।' });
-      return;
-    }
+    const user = await requireReadyUser(req, res);
+    if (!user) return;
     try {
       const result = await createDynamicTournament(user, {
         title: typeof req.body?.title === 'string' ? req.body.title : '',
@@ -627,11 +655,8 @@ export function createApiApp(): express.Express {
   });
 
   app.delete('/api/tournaments/:slug', async (req, res) => {
-    const user = await getRequestUser(req);
-    if (!user) {
-      res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
-      return;
-    }
+    const user = await requireReadyUser(req, res);
+    if (!user) return;
     const result = await deleteDynamicTournament(req.params.slug, user.id);
     if ('error' in result) {
       res.status(400).json({ error: result.error });
@@ -641,11 +666,8 @@ export function createApiApp(): express.Express {
   });
 
   app.put('/api/tournaments/:slug/matches/:no', async (req, res) => {
-    const user = await getRequestUser(req);
-    if (!user) {
-      res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
-      return;
-    }
+    const user = await requireReadyUser(req, res);
+    if (!user) return;
     const matchNo = Number(req.params.no);
     const body = req.body;
     if (body === null || body?.reset === true) {
@@ -666,11 +688,8 @@ export function createApiApp(): express.Express {
   });
 
   app.put('/api/tournaments/:slug/matches/:no/matchup', async (req, res) => {
-    const user = await getRequestUser(req);
-    if (!user) {
-      res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
-      return;
-    }
+    const user = await requireReadyUser(req, res);
+    if (!user) return;
     const matchNo = Number(req.params.no);
     sendDynamicResult(
       res,
@@ -685,21 +704,15 @@ export function createApiApp(): express.Express {
   });
 
   app.delete('/api/tournaments/:slug/matches/:no', async (req, res) => {
-    const user = await getRequestUser(req);
-    if (!user) {
-      res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
-      return;
-    }
+    const user = await requireReadyUser(req, res);
+    if (!user) return;
     const matchNo = Number(req.params.no);
     sendDynamicResult(res, await deleteDynamicMatch(req.params.slug, user.id, matchNo));
   });
 
   app.put('/api/tournaments/:slug/matches/:no/info', async (req, res) => {
-    const user = await getRequestUser(req);
-    if (!user) {
-      res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
-      return;
-    }
+    const user = await requireReadyUser(req, res);
+    if (!user) return;
     const matchNo = Number(req.params.no);
     sendDynamicResult(
       res,
@@ -712,11 +725,8 @@ export function createApiApp(): express.Express {
   });
 
   app.put('/api/tournaments/:slug/teams/:id', async (req, res) => {
-    const user = await getRequestUser(req);
-    if (!user) {
-      res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
-      return;
-    }
+    const user = await requireReadyUser(req, res);
+    if (!user) return;
     sendDynamicResult(
       res,
       await updateDynamicTeam(req.params.slug, user.id, req.params.id, {
@@ -728,30 +738,21 @@ export function createApiApp(): express.Express {
   });
 
   app.post('/api/tournaments/:slug/teams/:id/logo', async (req, res) => {
-    const user = await getRequestUser(req);
-    if (!user) {
-      res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
-      return;
-    }
+    const user = await requireReadyUser(req, res);
+    if (!user) return;
     const dataUrl = typeof req.body?.dataUrl === 'string' ? req.body.dataUrl : '';
     sendDynamicResult(res, await setDynamicTeamLogo(req.params.slug, user.id, req.params.id, dataUrl));
   });
 
   app.delete('/api/tournaments/:slug/teams/:id/logo', async (req, res) => {
-    const user = await getRequestUser(req);
-    if (!user) {
-      res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
-      return;
-    }
+    const user = await requireReadyUser(req, res);
+    if (!user) return;
     sendDynamicResult(res, await setDynamicTeamLogo(req.params.slug, user.id, req.params.id, null));
   });
 
   app.post('/api/tournaments/:slug/teams/:id/players', async (req, res) => {
-    const user = await getRequestUser(req);
-    if (!user) {
-      res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
-      return;
-    }
+    const user = await requireReadyUser(req, res);
+    if (!user) return;
     sendDynamicResult(
       res,
       await addDynamicTeamPlayer(req.params.slug, user.id, req.params.id, {
@@ -763,11 +764,8 @@ export function createApiApp(): express.Express {
   });
 
   app.put('/api/tournaments/:slug/teams/:id/players/:playerId', async (req, res) => {
-    const user = await getRequestUser(req);
-    if (!user) {
-      res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
-      return;
-    }
+    const user = await requireReadyUser(req, res);
+    if (!user) return;
     sendDynamicResult(
       res,
       await updateDynamicTeamPlayer(
@@ -785,11 +783,8 @@ export function createApiApp(): express.Express {
   });
 
   app.delete('/api/tournaments/:slug/teams/:id/players/:playerId', async (req, res) => {
-    const user = await getRequestUser(req);
-    if (!user) {
-      res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
-      return;
-    }
+    const user = await requireReadyUser(req, res);
+    if (!user) return;
     sendDynamicResult(
       res,
       await removeDynamicTeamPlayer(
@@ -802,11 +797,8 @@ export function createApiApp(): express.Express {
   });
 
   app.post('/api/tournaments/:slug/matches/:no/start', async (req, res) => {
-    const user = await getRequestUser(req);
-    if (!user) {
-      res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
-      return;
-    }
+    const user = await requireReadyUser(req, res);
+    if (!user) return;
     const matchNo = Number(req.params.no);
     sendDynamicResult(
       res,
@@ -818,11 +810,8 @@ export function createApiApp(): express.Express {
   });
 
   app.post('/api/tournaments/:slug/matches/:no/pause', async (req, res) => {
-    const user = await getRequestUser(req);
-    if (!user) {
-      res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
-      return;
-    }
+    const user = await requireReadyUser(req, res);
+    if (!user) return;
     const matchNo = Number(req.params.no);
     sendDynamicResult(
       res,
@@ -831,11 +820,8 @@ export function createApiApp(): express.Express {
   });
 
   app.post('/api/tournaments/:slug/matches/:no/period', async (req, res) => {
-    const user = await getRequestUser(req);
-    if (!user) {
-      res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
-      return;
-    }
+    const user = await requireReadyUser(req, res);
+    if (!user) return;
     const period = req.body?.period;
     if (
       period !== '1H' &&
@@ -854,11 +840,8 @@ export function createApiApp(): express.Express {
   });
 
   app.put('/api/tournaments/:slug/matches/:no/lineup', async (req, res) => {
-    const user = await getRequestUser(req);
-    if (!user) {
-      res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
-      return;
-    }
+    const user = await requireReadyUser(req, res);
+    if (!user) return;
     const matchNo = Number(req.params.no);
     sendDynamicResult(
       res,
@@ -870,11 +853,8 @@ export function createApiApp(): express.Express {
   });
 
   app.post('/api/tournaments/:slug/matches/:no/events', async (req, res) => {
-    const user = await getRequestUser(req);
-    if (!user) {
-      res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
-      return;
-    }
+    const user = await requireReadyUser(req, res);
+    if (!user) return;
     const matchNo = Number(req.params.no);
     const type = req.body?.type;
     if (type !== 'goal' && type !== 'yellow' && type !== 'red' && type !== 'sub') {
@@ -896,11 +876,8 @@ export function createApiApp(): express.Express {
   });
 
   app.put('/api/tournaments/:slug/matches/:no/motm', async (req, res) => {
-    const user = await getRequestUser(req);
-    if (!user) {
-      res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
-      return;
-    }
+    const user = await requireReadyUser(req, res);
+    if (!user) return;
     const matchNo = Number(req.params.no);
     const teamId = typeof req.body?.teamId === 'string' ? req.body.teamId : '';
     const playerId = typeof req.body?.playerId === 'string' ? req.body.playerId : '';
@@ -912,21 +889,15 @@ export function createApiApp(): express.Express {
   });
 
   app.post('/api/tournaments/:slug/moderators', async (req, res) => {
-    const user = await getRequestUser(req);
-    if (!user) {
-      res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
-      return;
-    }
+    const user = await requireReadyUser(req, res);
+    if (!user) return;
     const email = typeof req.body?.email === 'string' ? req.body.email : '';
     sendDynamicResult(res, await addTournamentModerator(req.params.slug, user.id, email));
   });
 
   app.delete('/api/tournaments/:slug/moderators/:modId', async (req, res) => {
-    const user = await getRequestUser(req);
-    if (!user) {
-      res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
-      return;
-    }
+    const user = await requireReadyUser(req, res);
+    if (!user) return;
     sendDynamicResult(
       res,
       await removeTournamentModerator(req.params.slug, user.id, req.params.modId)
@@ -934,11 +905,8 @@ export function createApiApp(): express.Express {
   });
 
   app.delete('/api/tournaments/:slug/matches/:no/events/:eventId', async (req, res) => {
-    const user = await getRequestUser(req);
-    if (!user) {
-      res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
-      return;
-    }
+    const user = await requireReadyUser(req, res);
+    if (!user) return;
     const matchNo = Number(req.params.no);
     sendDynamicResult(
       res,
@@ -947,11 +915,8 @@ export function createApiApp(): express.Express {
   });
 
   app.put('/api/tournaments/:slug/settings', async (req, res) => {
-    const user = await getRequestUser(req);
-    if (!user) {
-      res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
-      return;
-    }
+    const user = await requireReadyUser(req, res);
+    if (!user) return;
     sendDynamicResult(
       res,
       await updateDynamicSettings(req.params.slug, user.id, {
@@ -969,11 +934,8 @@ export function createApiApp(): express.Express {
   });
 
   app.post('/api/tournaments/:slug/media/:kind', async (req, res) => {
-    const user = await getRequestUser(req);
-    if (!user) {
-      res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
-      return;
-    }
+    const user = await requireReadyUser(req, res);
+    if (!user) return;
     const kind = req.params.kind;
     if (kind !== 'banner' && kind !== 'trophy' && kind !== 'logo') {
       res.status(400).json({ error: 'অবৈধ মিডিয়া টাইপ।' });
@@ -984,11 +946,8 @@ export function createApiApp(): express.Express {
   });
 
   app.delete('/api/tournaments/:slug/media/:kind', async (req, res) => {
-    const user = await getRequestUser(req);
-    if (!user) {
-      res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
-      return;
-    }
+    const user = await requireReadyUser(req, res);
+    if (!user) return;
     const kind = req.params.kind;
     if (kind !== 'banner' && kind !== 'trophy' && kind !== 'logo') {
       res.status(400).json({ error: 'অবৈধ মিডিয়া টাইপ।' });
@@ -1028,6 +987,25 @@ export function createApiApp(): express.Express {
     }
     next();
   });
+
+  app.use(
+    (
+      err: { status?: number; type?: string },
+      _req: express.Request,
+      res: express.Response,
+      _next: express.NextFunction
+    ) => {
+      if (err?.type === 'entity.too.large' || err?.status === 413) {
+        res.status(413).json({ error: 'রিকোয়েস্টের আকার খুব বড়।' });
+        return;
+      }
+      if (err?.type === 'entity.parse.failed' || err?.status === 400) {
+        res.status(400).json({ error: 'অবৈধ JSON ডেটা।' });
+        return;
+      }
+      res.status(500).json({ error: 'সার্ভারে অপ্রত্যাশিত সমস্যা হয়েছে।' });
+    }
+  );
 
   return app;
 }
