@@ -36,6 +36,7 @@ import {
   getTournamentTopScorers,
   resolveDynamicMatchTeams,
 } from '../utils/dynamicBracket.ts';
+import { describeGroupRankSource } from '../utils/groupKnockout.ts';
 import { getStoredUserToken } from './UserPortal.tsx';
 
 type ManageTab = 'matches' | 'teams' | 'media';
@@ -86,11 +87,17 @@ async function readResizedLogoDataUrl(file: File): Promise<string> {
 }
 
 function encodeDynSource(src: DynamicMatchSource): string {
-  return src.type === 'team' ? `team:${src.teamId}` : `winner:${src.matchNo}`;
+  if (src.type === 'team') return `team:${src.teamId}`;
+  if (src.type === 'group_rank') return `group:${src.groupId}:${src.rank}`;
+  return `winner:${src.matchNo}`;
 }
 
 function decodeDynSource(val: string): DynamicMatchSource {
   if (val.startsWith('winner:')) return { type: 'winner', matchNo: Number(val.slice(7)) };
+  if (val.startsWith('group:')) {
+    const [, groupId, rank] = val.split(':');
+    return { type: 'group_rank', groupId, rank: Number(rank) || 1 };
+  }
   return { type: 'team', teamId: val.slice(5) };
 }
 
@@ -154,12 +161,27 @@ function DynamicMatchAdminCard({
     motm: { teamId: string; playerId: string } | null
   ) => Promise<void>;
 }) {
-  const [teamAId, teamBId] = resolveDynamicMatchTeams(def.matchNo, state.bracket, state.matches);
+  const [teamAId, teamBId] = resolveDynamicMatchTeams(
+    def.matchNo,
+    state.bracket,
+    state.matches,
+    new Set(),
+    state.groupConfig
+  );
   const teamA = teamAId ? state.teams[teamAId] : null;
   const teamB = teamBId ? state.teams[teamBId] : null;
   const rec = state.matches[def.matchNo];
-  const winnerIdx = getDynamicWinnerIndex(def.matchNo, state.bracket, state.matches);
-  const done = Boolean(rec?.done) && winnerIdx !== null;
+  const isGroupMatch = def.stage === 'group';
+  const winnerIdx = getDynamicWinnerIndex(
+    def.matchNo,
+    state.bracket,
+    state.matches,
+    new Set(),
+    state.groupConfig
+  );
+  const done =
+    Boolean(rec?.done) &&
+    (isGroupMatch ? isValidScore(rec?.sa) && isValidScore(rec?.sb) : winnerIdx !== null);
   const hasScore = isValidScore(rec?.sa) && isValidScore(rec?.sb);
   const isLive = hasScore && !done;
 
@@ -245,7 +267,7 @@ function DynamicMatchAdminCard({
   const isDraw = validNums && parsedA === parsedB;
   const penWinnerIdx: 0 | 1 | null =
     isDraw && validPenNums && parsedPenA !== parsedPenB ? (parsedPenA > parsedPenB ? 0 : 1) : null;
-  const canFinalize = validNums && (!isDraw || penWinnerIdx !== null);
+  const canFinalize = validNums && (!isDraw || isGroupMatch || penWinnerIdx !== null);
 
   const handleAction = async (mode: 'live' | 'final' | 'reopen' | 'reset') => {
     setBusy(true);
@@ -463,7 +485,9 @@ function DynamicMatchAdminCard({
               ? teamA.name
               : def.sourceA.type === 'winner'
                 ? `বিজয়ী, ম্যাচ ${toBn(def.sourceA.matchNo)}`
-                : 'অনির্ধারিত'}
+                : def.sourceA.type === 'group_rank'
+                  ? describeGroupRankSource(def.sourceA.groupId, def.sourceA.rank, state.groupConfig)
+                  : 'অনির্ধারিত'}
           </div>
           <div>
             দল ২:{' '}
@@ -471,7 +495,9 @@ function DynamicMatchAdminCard({
               ? teamB.name
               : def.sourceB.type === 'winner'
                 ? `বিজয়ী, ম্যাচ ${toBn(def.sourceB.matchNo)}`
-                : 'অনির্ধারিত'}
+                : def.sourceB.type === 'group_rank'
+                  ? describeGroupRankSource(def.sourceB.groupId, def.sourceB.rank, state.groupConfig)
+                  : 'অনির্ধারিত'}
           </div>
           <p className="pt-1 text-xs text-white/50">
             আগের রাউন্ডের ম্যাচ ফাইনাল হলেই এখানে স্কোর আপডেট করা যাবে।
@@ -520,7 +546,7 @@ function DynamicMatchAdminCard({
             </div>
           ))}
 
-          {isDraw && !showPenalty && !hasAnyPen && !done && (
+          {!isGroupMatch && isDraw && !showPenalty && !hasAnyPen && !done && (
             <button
               type="button"
               onClick={() => setShowPenalty(true)}
@@ -530,7 +556,7 @@ function DynamicMatchAdminCard({
             </button>
           )}
 
-          {isDraw && (showPenalty || hasAnyPen || rec?.period === 'PEN' || isEt2TimeEnded) && (
+          {!isGroupMatch && isDraw && (showPenalty || hasAnyPen || rec?.period === 'PEN' || isEt2TimeEnded) && (
             <div className="bg-amber-500/10 border border-amber-400/25 rounded-xl p-3 space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-amber-200">

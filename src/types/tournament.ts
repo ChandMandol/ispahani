@@ -106,9 +106,28 @@ export interface UserProfile {
   needsPasswordSetup?: boolean;
 }
 
+export type TournamentFormat = 'knockout' | 'group_knockout';
+
+export interface GroupDef {
+  id: string;
+  name: string;
+  teamIds: string[];
+}
+
+export interface GroupConfig {
+  groupCount: number;
+  qualifiersPerGroup: number;
+  legsPerMatchup: 1 | 2;
+  winPoints: number;
+  drawPoints: number;
+  lossPoints: number;
+  groups: GroupDef[];
+}
+
 export type DynamicMatchSource =
   | { type: 'team'; teamId: string }
-  | { type: 'winner'; matchNo: number };
+  | { type: 'winner'; matchNo: number }
+  | { type: 'group_rank'; groupId: string; rank: number };
 
 export interface DynamicMatchDef {
   matchNo: number;
@@ -117,6 +136,9 @@ export interface DynamicMatchDef {
   sourceA: DynamicMatchSource;
   sourceB: DynamicMatchSource;
   nextMatchNo: number | null;
+  stage?: 'group' | 'knockout';
+  groupId?: string;
+  matchday?: number;
   date?: string;
   time?: string;
   venue?: string;
@@ -139,6 +161,7 @@ export interface DynamicTournamentSummary {
   slug: string;
   ownerId: string;
   ownerName: string;
+  format?: TournamentFormat;
   title: string;
   subtitle: string;
   venue: string;
@@ -157,6 +180,8 @@ export interface DynamicTournamentState {
   ownerId: string;
   ownerName: string;
   moderators?: UserProfile[];
+  format?: TournamentFormat;
+  groupConfig?: GroupConfig;
   title: string;
   subtitle: string;
   venue: string;

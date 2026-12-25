@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowLeft, Clock, GitBranch, LayoutGrid, Menu, Trophy, Users, Volume2, VolumeX, X } from 'lucide-react';
+import { ArrowLeft, Clock, GitBranch, LayoutGrid, Menu, Table2, Trophy, Users, Volume2, VolumeX, X } from 'lucide-react';
 import type {
   DynamicMatchDef,
   DynamicTournamentState,
@@ -19,6 +19,7 @@ import {
   resolveDynamicMatchTeams,
   type ComputedPlayerMatchStat,
 } from '../utils/dynamicBracket.ts';
+import { computeGroupStandings, describeGroupRankSource } from '../utils/groupKnockout.ts';
 
 interface CelebrationEvent {
   id: number;
@@ -240,17 +241,35 @@ function DynamicMatchCard({
   nowMs: number;
   onInspect: (matchNo: number) => void;
 }) {
-  const [teamAId, teamBId] = resolveDynamicMatchTeams(def.matchNo, state.bracket, state.matches);
+  const [teamAId, teamBId] = resolveDynamicMatchTeams(
+    def.matchNo,
+    state.bracket,
+    state.matches,
+    new Set(),
+    state.groupConfig
+  );
   const teamA = teamAId ? state.teams[teamAId] ?? null : null;
   const teamB = teamBId ? state.teams[teamBId] ?? null : null;
   const rec = state.matches[def.matchNo];
-  const winnerIdx = getDynamicWinnerIndex(def.matchNo, state.bracket, state.matches);
-  const done = Boolean(rec?.done) && winnerIdx !== null;
+  const isGroupMatch = def.stage === 'group';
+  const winnerIdx = getDynamicWinnerIndex(
+    def.matchNo,
+    state.bracket,
+    state.matches,
+    new Set(),
+    state.groupConfig
+  );
+  const done =
+    Boolean(rec?.done) &&
+    (isGroupMatch ? isValidScore(rec?.sa) && isValidScore(rec?.sb) : winnerIdx !== null);
   const hasScore = isValidScore(rec?.sa) && isValidScore(rec?.sb);
   const isLive = hasScore && !done;
 
   const rowClass = (idx: 0 | 1) => {
-    if (done) return winnerIdx === idx ? 'win' : 'lose';
+    if (done) {
+      if (isGroupMatch && rec?.sa === rec?.sb) return '';
+      return winnerIdx === idx ? 'win' : 'lose';
+    }
     if (hasScore) return 'live';
     return '';
   };
@@ -314,7 +333,9 @@ function DynamicMatchCard({
             ? teamB.name
             : def.sourceB.type === 'winner'
               ? `বিজয়ী, ম্যাচ ${toBn(def.sourceB.matchNo)}`
-              : 'অনির্ধারিত'}
+              : def.sourceB.type === 'group_rank'
+                ? describeGroupRankSource(def.sourceB.groupId, def.sourceB.rank, state.groupConfig)
+                : 'অনির্ধারিত'}
         </span>
         {teamB && isValidScore(rec?.sb) && (
           <span className="pub-sc">
@@ -347,7 +368,7 @@ export default function DynamicTournamentView({
   const [state, setState] = useState<DynamicTournamentState | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [celebration, setCelebration] = useState<CelebrationEvent | null>(null);
-  const [viewMode, setViewMode] = useState<'bracket' | 'cards'>('bracket');
+  const [viewMode, setViewMode] = useState<'bracket' | 'cards' | 'standings'>('bracket');
   const [selectedRound, setSelectedRound] = useState<number | 'all'>('all');
   const [selectedMatchNo, setSelectedMatchNo] = useState<number | null>(null);
   const [selectedPlayer, setSelectedPlayer] = useState<{ teamId: string; playerId: string } | null>(
@@ -546,8 +567,34 @@ export default function DynamicTournamentView({
 
   const rounds = useMemo(() => {
     if (!state) return [];
-    const grouped = new Map<number, { label: string; matches: DynamicMatchDef[] }>();
+    const grouped = new Map<string, { label: string; matches: DynamicMatchDef[] }>();
     for (const def of state.bracket) {
+      const key =
+        def.stage === 'group'
+          ? `g:${def.groupId ?? 'g'}`
+          : `k:${def.roundIndex}`;
+      const label =
+        def.stage === 'group'
+          ? state.groupConfig?.groups.find((g) => g.id === def.groupId)?.name ?? 'গ্রুপ পর্ব'
+          : def.roundLabel;
+      const existing = grouped.get(key);
+      if (existing) {
+        existing.matches.push(def);
+      } else {
+        grouped.set(key, { label, matches: [def] });
+      }
+    }
+    return Array.from(grouped.values());
+  }, [state]);
+
+  const knockoutRounds = useMemo(() => {
+    if (!state) return [];
+    const sourceDefs =
+      state.format === 'group_knockout'
+        ? state.bracket.filter((d) => d.stage !== 'group')
+        : state.bracket;
+    const grouped = new Map<number, { label: string; matches: DynamicMatchDef[] }>();
+    for (const def of sourceDefs) {
       const existing = grouped.get(def.roundIndex);
       if (existing) {
         existing.matches.push(def);
@@ -588,7 +635,7 @@ export default function DynamicTournamentView({
   }
 
   const championId = finalMatchNo
-    ? getDynamicWinnerTeamId(finalMatchNo, state.bracket, state.matches)
+    ? getDynamicWinnerTeamId(finalMatchNo, state.bracket, state.matches, new Set(), state.groupConfig)
     : null;
   const championTeam = championId ? state.teams[championId] ?? null : null;
 
@@ -787,6 +834,20 @@ export default function DynamicTournamentView({
               <LayoutGrid className="w-4 h-4" />
               কার্ড ভিউ
             </button>
+            {state.format === 'group_knockout' && state.groupConfig && (
+              <button
+                type="button"
+                onClick={() => setViewMode('standings')}
+                className={`flex-1 sm:flex-none min-h-[40px] px-4 py-1.5 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+                  viewMode === 'standings'
+                    ? 'bg-gradient-to-r from-[#7c5cff] to-[#ff4fa3] text-white shadow-md'
+                    : 'text-[#8d97c4] hover:text-white'
+                }`}
+              >
+                <Table2 className="w-4 h-4" />
+                পয়েন্ট টেবিল
+              </button>
+            )}
           </div>
 
           {viewMode === 'cards' && rounds.length > 1 && (
@@ -821,7 +882,99 @@ export default function DynamicTournamentView({
         </div>
       </section>
 
-      {viewMode === 'cards' ? (
+      {viewMode === 'standings' && state.groupConfig ? (
+        <section className="max-w-[1200px] w-full mx-auto px-3 sm:px-6 pt-4 pb-8 grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {state.groupConfig.groups.map((grp) => {
+            const standings = computeGroupStandings(
+              grp,
+              state.bracket,
+              state.matches,
+              state.groupConfig!
+            );
+            return (
+              <div
+                key={grp.id}
+                className="rounded-2xl border border-white/12 bg-[#0e142d]/90 p-4 space-y-3 overflow-hidden"
+              >
+                <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-2.5">
+                  <h3 className="font-bangla-display text-base font-bold text-[#ffcf4a]">
+                    {grp.name}
+                  </h3>
+                  <span className="text-[11px] text-emerald-300 bg-emerald-500/15 border border-emerald-400/30 px-2 py-0.5 rounded-full">
+                    শীর্ষ {toBn(state.groupConfig!.qualifiersPerGroup)} দল নকআউটে
+                  </span>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs text-left">
+                    <thead>
+                      <tr className="text-[#8d97c4] border-b border-white/10">
+                        <th className="py-2 pr-2">#</th>
+                        <th className="py-2 pr-2">দল</th>
+                        <th className="py-2 px-1.5 text-center">MP</th>
+                        <th className="py-2 px-1.5 text-center">W</th>
+                        <th className="py-2 px-1.5 text-center">D</th>
+                        <th className="py-2 px-1.5 text-center">L</th>
+                        <th className="py-2 px-1.5 text-center">GD</th>
+                        <th className="py-2 pl-2 text-right text-[#ffcf4a]">Pts</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {standings.map((row) => {
+                        const team = state.teams[row.teamId];
+                        const qualified = row.rank <= state.groupConfig!.qualifiersPerGroup;
+                        return (
+                          <tr
+                            key={row.teamId}
+                            className={`border-b border-white/[0.06] last:border-b-0 ${
+                              qualified ? 'bg-emerald-500/[0.07]' : ''
+                            }`}
+                          >
+                            <td className="py-2 pr-2 font-bold tabular-nums">
+                              <span
+                                className={
+                                  qualified ? 'text-emerald-300' : 'text-[#8d97c4]'
+                                }
+                              >
+                                {toBn(row.rank)}
+                              </span>
+                            </td>
+                            <td className="py-2 pr-2">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <TeamBadge team={team ?? null} />
+                                <span className="font-semibold text-white truncate max-w-[130px] sm:max-w-none">
+                                  {team?.name ?? row.teamId}
+                                </span>
+                              </div>
+                            </td>
+                            <td className="py-2 px-1.5 text-center tabular-nums text-slate-200">
+                              {toBn(row.played)}
+                            </td>
+                            <td className="py-2 px-1.5 text-center tabular-nums text-emerald-300">
+                              {toBn(row.won)}
+                            </td>
+                            <td className="py-2 px-1.5 text-center tabular-nums text-slate-300">
+                              {toBn(row.drawn)}
+                            </td>
+                            <td className="py-2 px-1.5 text-center tabular-nums text-rose-300">
+                              {toBn(row.lost)}
+                            </td>
+                            <td className="py-2 px-1.5 text-center tabular-nums text-slate-200">
+                              {row.gd > 0 ? `+${toBn(row.gd)}` : toBn(row.gd)}
+                            </td>
+                            <td className="py-2 pl-2 text-right font-extrabold tabular-nums text-[#ffcf4a]">
+                              {toBn(row.points)}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            );
+          })}
+        </section>
+      ) : viewMode === 'cards' ? (
         <main className="flex-1 max-w-[1200px] w-full mx-auto px-4 sm:px-6 py-6 space-y-8">
           {rounds
             .map((r, idx) => ({ ...r, idx }))
@@ -855,9 +1008,9 @@ export default function DynamicTournamentView({
         /* Symmetric Two-Sided Knockout Bracket (Auto-fits screen width without zoom out) */
         <main ref={bracketWrapRef} className="flex-1 w-full mx-auto px-2 sm:px-5 py-6 overflow-hidden">
         {(() => {
-          if (rounds.length === 0) return null;
-          const finalRound = rounds[rounds.length - 1];
-          const preRounds = rounds.slice(0, -1);
+          if (knockoutRounds.length === 0) return null;
+          const finalRound = knockoutRounds[knockoutRounds.length - 1];
+          const preRounds = knockoutRounds.slice(0, -1);
 
           const leftCols = preRounds
             .map((r) => ({

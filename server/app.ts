@@ -632,6 +632,16 @@ export function createApiApp(): express.Express {
         venue: typeof req.body?.venue === 'string' ? req.body.venue : '',
         teamCount: Number(req.body?.teamCount),
         teamNames: Array.isArray(req.body?.teamNames) ? req.body.teamNames : undefined,
+        format: req.body?.format === 'group_knockout' ? 'group_knockout' : 'knockout',
+        groupCount: req.body?.groupCount !== undefined ? Number(req.body.groupCount) : undefined,
+        qualifiersPerGroup:
+          req.body?.qualifiersPerGroup !== undefined
+            ? Number(req.body.qualifiersPerGroup)
+            : undefined,
+        legsPerMatchup: req.body?.legsPerMatchup === 2 ? 2 : 1,
+        winPoints: req.body?.winPoints !== undefined ? Number(req.body.winPoints) : undefined,
+        drawPoints: req.body?.drawPoints !== undefined ? Number(req.body.drawPoints) : undefined,
+        lossPoints: req.body?.lossPoints !== undefined ? Number(req.body.lossPoints) : undefined,
       });
       if ('error' in result) {
         res.status(400).json({ error: result.error });

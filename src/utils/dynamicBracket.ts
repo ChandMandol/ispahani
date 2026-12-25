@@ -2,12 +2,14 @@ import type {
   DynamicMatchDef,
   DynamicMatchSource,
   DynamicTournamentState,
+  GroupConfig,
   MatchEventItem,
   MatchRecord,
   PlayerInfo,
   TeamInfo,
 } from '../types/tournament.ts';
 import { isValidScore, toBn } from './bracket.ts';
+import { resolveGroupRankTeamId } from './groupKnockout.ts';
 
 const DEFAULT_HUES = [262, 340, 150, 200, 20, 95, 175, 45, 300, 130, 230, 320, 10, 190, 280, 60];
 
@@ -118,11 +120,12 @@ export function getDynamicWinnerIndex(
   matchNo: number,
   bracket: DynamicMatchDef[],
   matches: Record<number, MatchRecord>,
-  visited: Set<number> = new Set()
+  visited: Set<number> = new Set(),
+  groupConfig?: GroupConfig
 ): 0 | 1 | null {
   const rec = matches[matchNo];
   if (!rec || !rec.done) return null;
-  const resolved = resolveDynamicMatchTeams(matchNo, bracket, matches, visited);
+  const resolved = resolveDynamicMatchTeams(matchNo, bracket, matches, visited, groupConfig);
   if (!resolved[0] || !resolved[1]) return null;
   if (isValidScore(rec.sa) && isValidScore(rec.sb) && rec.sa !== rec.sb) {
     return rec.sa > rec.sb ? 0 : 1;
@@ -137,18 +140,20 @@ export function getDynamicWinnerTeamId(
   matchNo: number,
   bracket: DynamicMatchDef[],
   matches: Record<number, MatchRecord>,
-  visited: Set<number> = new Set()
+  visited: Set<number> = new Set(),
+  groupConfig?: GroupConfig
 ): string | null {
-  const idx = getDynamicWinnerIndex(matchNo, bracket, matches, visited);
+  const idx = getDynamicWinnerIndex(matchNo, bracket, matches, visited, groupConfig);
   if (idx === null) return null;
-  return resolveDynamicMatchTeams(matchNo, bracket, matches, visited)[idx];
+  return resolveDynamicMatchTeams(matchNo, bracket, matches, visited, groupConfig)[idx];
 }
 
 export function resolveDynamicMatchTeams(
   matchNo: number,
   bracket: DynamicMatchDef[],
   matches: Record<number, MatchRecord>,
-  visited: Set<number> = new Set()
+  visited: Set<number> = new Set(),
+  groupConfig?: GroupConfig
 ): [string | null, string | null] {
   const def = bracket.find((d) => d.matchNo === matchNo);
   if (!def || visited.has(matchNo)) return [null, null];
@@ -157,7 +162,10 @@ export function resolveDynamicMatchTeams(
 
   const resolveSource = (src: DynamicMatchSource): string | null => {
     if (src.type === 'team') return src.teamId;
-    return getDynamicWinnerTeamId(src.matchNo, bracket, matches, nextVisited);
+    if (src.type === 'group_rank') {
+      return resolveGroupRankTeamId(src.groupId, src.rank, bracket, matches, groupConfig);
+    }
+    return getDynamicWinnerTeamId(src.matchNo, bracket, matches, nextVisited, groupConfig);
   };
 
   return [resolveSource(def.sourceA), resolveSource(def.sourceB)];

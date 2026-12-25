@@ -3,11 +3,13 @@ import type {
   DynamicMatchSource,
   DynamicTournamentState,
   DynamicTournamentSummary,
+  GroupConfig,
   LiveMatchPreview,
   MatchEventItem,
   MatchRecord,
   PlayerPosition,
   ScheduleDay,
+  TournamentFormat,
   UserProfile,
 } from '../src/types/tournament.ts';
 import {
@@ -17,6 +19,10 @@ import {
   getMatchElapsedSeconds,
   resolveDynamicMatchTeams,
 } from '../src/utils/dynamicBracket.ts';
+import {
+  buildDefaultGroups,
+  generateGroupKnockoutBracket,
+} from '../src/utils/groupKnockout.ts';
 import { ensureDbSchema, getDbPool, isDatabaseConfigured } from './db.ts';
 import {
   SESSION_SECRET,
@@ -207,6 +213,13 @@ export async function createDynamicTournament(
     venue?: string;
     teamCount: number;
     teamNames?: string[];
+    format?: TournamentFormat;
+    groupCount?: number;
+    qualifiersPerGroup?: number;
+    legsPerMatchup?: 1 | 2;
+    winPoints?: number;
+    drawPoints?: number;
+    lossPoints?: number;
   }
 ): Promise<{ ok: true; tournament: DynamicTournamentState } | { ok: false; error: string }> {
   if (!isDatabaseConfigured()) {
@@ -216,7 +229,104 @@ export async function createDynamicTournament(
   if (title.length < 2 || title.length > 100) {
     return { ok: false, error: 'টুর্নামেন্টের নাম ২ থেকে ১০০ অক্ষরের মধ্যে হতে হবে।' };
   }
+  const format: TournamentFormat =
+    input.format === 'group_knockout' ? 'group_knockout' : 'knockout';
   const teamCount = Math.floor(Number(input.teamCount));
+
+  let groupConfig: GroupConfig | undefined;
+  if (format === 'group_knockout') {
+    if (!Number.isFinite(teamCount) || teamCount < 4 || teamCount > 32) {
+      return { ok: false, error: 'গ্রুপ + নকআউটে দলের সংখ্যা ৪ থেকে ৩২-এর মধ্যে হতে হবে।' };
+    }
+    const groupCount = Math.floor(Number(input.groupCount) || 2);
+    if (groupCount < 2 || groupCount > 8 || teamCount < groupCount * 2) {
+      return { ok: false, error: 'প্রতি গ্রুপে কমপক্ষে ২টি করে দল থাকতে হবে।' };
+    }
+    const qualifiersPerGroup = Math.floor(Number(input.qualifiersPerGroup) || 2);
+    const minGroupSize = Math.floor(teamCount / groupCount);
+    if (qualifiersPerGroup < 1 || qualifiersPerGroup > minGroupSize) {
+      return { ok: false, error: 'প্রতি গ্রুপ থেকে উত্তীর্ণ দলের সংখ্যা সঠিক নয়।' };
+    }
+    const totalQualified = groupCount * qualifiersPerGroup;
+    if (![2, 4, 8, 16, 32].includes(totalQualified)) {
+      return {
+        ok: false,
+        error: 'মোট উত্তীর্ণ দল (গ্রুপ × কোয়ালিফায়ার) ২, ৪, ৮, ১৬ বা ৩২ হতে হবে।',
+      };
+    }
+    const legsPerMatchup: 1 | 2 = input.legsPerMatchup === 2 ? 2 : 1;
+    const winPoints = Math.max(1, Math.min(10, Math.floor(Number(input.winPoints ?? 3))));
+    const drawPoints = Math.max(0, Math.min(5, Math.floor(Number(input.drawPoints ?? 1))));
+    const lossPoints = Math.max(0, Math.min(5, Math.floor(Number(input.lossPoints ?? 0))));
+
+    const names: string[] = [];
+    for (let i = 0; i < teamCount; i++) {
+      const raw = Array.isArray(input.teamNames) ? input.teamNames[i] : '';
+      names.push(typeof raw === 'string' && raw.trim() ? raw.trim().slice(0, 80) : `দল ${i + 1}`);
+    }
+    const teams = createInitialTeams(names);
+    const teamIds = Object.keys(teams);
+    groupConfig = {
+      groupCount,
+      qualifiersPerGroup,
+      legsPerMatchup,
+      winPoints,
+      drawPoints,
+      lossPoints,
+      groups: buildDefaultGroups(teamIds, groupCount),
+    };
+    const bracket = generateGroupKnockoutBracket(groupConfig);
+    const id = crypto.randomUUID();
+    const slug = makeSlug(title);
+    const now = new Date().toISOString();
+
+    const state: DynamicTournamentState = {
+      id,
+      slug,
+      ownerId: user.id,
+      ownerName: user.name,
+      format: 'group_knockout',
+      groupConfig,
+      title,
+      subtitle:
+        (input.subtitle || '').trim().slice(0, 120) ||
+        `${teamCount} দল · ${groupCount} গ্রুপ ও নকআউট`,
+      venue: (input.venue || '').trim().slice(0, 120) || 'নির্ধারিত ভেন্যু',
+      venues: (input.venue || '').trim()
+        ? [(input.venue || '').trim().slice(0, 120)]
+        : ['নির্ধারিত ভেন্যু'],
+      halfMinutes: 45,
+      etHalfMinutes: 15,
+      teamCount,
+      teams,
+      matches: {},
+      bracket,
+      schedule: [],
+      bannerDataUrl: null,
+      trophyDataUrl: null,
+      logoDataUrl: null,
+      updatedAt: now,
+    };
+
+    await ensureDbSchema();
+    const db = getDbPool();
+    await db.query(
+      `INSERT INTO tournaments (id, slug, owner_id, title, subtitle, venue, team_count, state)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb)`,
+      [
+        state.id,
+        state.slug,
+        state.ownerId,
+        state.title,
+        state.subtitle,
+        state.venue,
+        state.teamCount,
+        JSON.stringify(state),
+      ]
+    );
+    return { ok: true, tournament: state };
+  }
+
   if (teamCount !== 4 && teamCount !== 8 && teamCount !== 16 && teamCount !== 32) {
     return { ok: false, error: 'দলের সংখ্যা কেবল ৪, ৮, ১৬ অথবা ৩২ হতে পারবে।' };
   }
@@ -311,7 +421,13 @@ export async function listTournaments(ownerId?: string): Promise<DynamicTourname
         if (!rec || rec.done) continue;
         const hasScore = typeof rec.sa === 'number' && typeof rec.sb === 'number';
         if (!rec.startedAt && !rec.elapsedSeconds && !hasScore) continue;
-        const [teamAId, teamBId] = resolveDynamicMatchTeams(def.matchNo, st.bracket, st.matches);
+        const [teamAId, teamBId] = resolveDynamicMatchTeams(
+          def.matchNo,
+          st.bracket,
+          st.matches,
+          new Set(),
+          st.groupConfig
+        );
         liveMatches.push({
           matchNo: def.matchNo,
           teamAName: (teamAId && st.teams?.[teamAId]?.name) || 'দল ১',
@@ -331,6 +447,7 @@ export async function listTournaments(ownerId?: string): Promise<DynamicTourname
       slug: r.slug,
       ownerId: r.owner_id,
       ownerName: r.owner_name,
+      format: st?.format ?? 'knockout',
       title: r.title,
       subtitle: r.subtitle,
       venue: r.venue,
@@ -388,12 +505,24 @@ export async function updateDynamicMatch(
   const def = state.bracket.find((b) => b.matchNo === matchNo);
   if (!def) return { ok: false, error: 'অবৈধ ম্যাচ নম্বর।' };
 
-  const beforeWinner = getDynamicWinnerTeamId(matchNo, state.bracket, state.matches);
+  const beforeWinner = getDynamicWinnerTeamId(
+    matchNo,
+    state.bracket,
+    state.matches,
+    new Set(),
+    state.groupConfig
+  );
 
   if (record === null) {
     delete state.matches[matchNo];
   } else {
-    const resolved = resolveDynamicMatchTeams(matchNo, state.bracket, state.matches);
+    const resolved = resolveDynamicMatchTeams(
+      matchNo,
+      state.bracket,
+      state.matches,
+      new Set(),
+      state.groupConfig
+    );
     if (!resolved[0] || !resolved[1]) {
       return { ok: false, error: 'এই ম্যাচের দুই দল এখনো নির্ধারিত হয়নি।' };
     }
@@ -413,7 +542,8 @@ export async function updateDynamicMatch(
     const done = Boolean(record.done);
     let w: 0 | 1 | null = record.w === 0 || record.w === 1 ? record.w : null;
 
-    if (sa === sb) {
+    const isGroupMatch = def.stage === 'group';
+    if (sa === sb && !isGroupMatch) {
       if (pa !== null && pb !== null) {
         if (done && pa === pb) {
           return { ok: false, error: 'টাইব্রেকার স্কোর সমান হতে পারবে না।' };
@@ -433,10 +563,10 @@ export async function updateDynamicMatch(
     state.matches[matchNo] = {
       sa,
       sb,
-      pa: sa === sb ? pa : null,
-      pb: sa === sb ? pb : null,
+      pa: sa === sb && !isGroupMatch ? pa : null,
+      pb: sa === sb && !isGroupMatch ? pb : null,
       done,
-      w: sa === sb ? w : null,
+      w: sa === sb && !isGroupMatch ? w : null,
       startedAt: done ? null : prevRec?.startedAt ?? null,
       endedMinute,
       paused: done ? false : prevRec?.paused ?? false,
@@ -449,7 +579,13 @@ export async function updateDynamicMatch(
     };
   }
 
-  const afterWinner = getDynamicWinnerTeamId(matchNo, state.bracket, state.matches);
+  const afterWinner = getDynamicWinnerTeamId(
+    matchNo,
+    state.bracket,
+    state.matches,
+    new Set(),
+    state.groupConfig
+  );
   if (beforeWinner !== afterWinner) {
     let nextNo = def.nextMatchNo;
     while (nextNo) {
@@ -816,7 +952,13 @@ export async function startDynamicMatch(
   if (!canManageTournament(state, userId)) {
     return { ok: false, error: 'আপনার এই টুর্নামেন্ট এডিট করার অনুমতি নেই।' };
   }
-  const resolved = resolveDynamicMatchTeams(matchNo, state.bracket, state.matches);
+  const resolved = resolveDynamicMatchTeams(
+    matchNo,
+    state.bracket,
+    state.matches,
+    new Set(),
+    state.groupConfig
+  );
   if (!resolved[0] || !resolved[1]) {
     return { ok: false, error: 'এই ম্যাচের দুই দল এখনো নির্ধারিত হয়নি।' };
   }
@@ -895,7 +1037,13 @@ export async function addDynamicMatchEvent(
   if (!canManageTournament(state, userId)) {
     return { ok: false, error: 'আপনার এই টুর্নামেন্ট এডিট করার অনুমতি নেই।' };
   }
-  const resolved = resolveDynamicMatchTeams(matchNo, state.bracket, state.matches);
+  const resolved = resolveDynamicMatchTeams(
+    matchNo,
+    state.bracket,
+    state.matches,
+    new Set(),
+    state.groupConfig
+  );
   if (!resolved[0] || !resolved[1]) {
     return { ok: false, error: 'এই ম্যাচের দুই দল এখনো নির্ধারিত হয়নি।' };
   }
@@ -969,7 +1117,13 @@ export async function removeDynamicMatchEvent(
   }
   const rec = state.matches[matchNo];
   if (!rec) return { ok: false, error: 'ম্যাচ রেকর্ড পাওয়া যায়নি।' };
-  const resolved = resolveDynamicMatchTeams(matchNo, state.bracket, state.matches);
+  const resolved = resolveDynamicMatchTeams(
+    matchNo,
+    state.bracket,
+    state.matches,
+    new Set(),
+    state.groupConfig
+  );
   const target = (rec.events ?? []).find((e) => e.id === eventId);
   if (target && target.type === 'goal') {
     if (target.teamId === resolved[0]) rec.sa = Math.max(0, (rec.sa ?? 0) - 1);
@@ -1084,7 +1238,13 @@ export async function setDynamicMatchPeriod(
   if (!canManageTournament(state, userId)) {
     return { ok: false, error: 'আপনার এই টুর্নামেন্ট এডিট করার অনুমতি নেই।' };
   }
-  const resolved = resolveDynamicMatchTeams(matchNo, state.bracket, state.matches);
+  const resolved = resolveDynamicMatchTeams(
+    matchNo,
+    state.bracket,
+    state.matches,
+    new Set(),
+    state.groupConfig
+  );
   if (!resolved[0] || !resolved[1]) {
     return { ok: false, error: 'এই ম্যাচের দুই দল এখনো নির্ধারিত হয়নি।' };
   }
@@ -1468,7 +1628,13 @@ export async function setDynamicMatchMotm(
     return { ok: false, error: 'আগে ম্যাচটি শুরু করুন বা স্কোর দিন।' };
   }
   if (motm) {
-    const resolved = resolveDynamicMatchTeams(matchNo, state.bracket, state.matches);
+    const resolved = resolveDynamicMatchTeams(
+    matchNo,
+    state.bracket,
+    state.matches,
+    new Set(),
+    state.groupConfig
+  );
     if (motm.teamId !== resolved[0] && motm.teamId !== resolved[1]) {
       return { ok: false, error: 'অবৈধ দল।' };
     }

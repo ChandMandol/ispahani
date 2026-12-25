@@ -91,10 +91,14 @@ export default function UserPortal({
   const [passErr, setPassErr] = useState<string | null>(null);
 
   // Create tournament form
+  const [format, setFormat] = useState<'knockout' | 'group_knockout'>('knockout');
   const [title, setTitle] = useState('');
   const [subtitle, setSubtitle] = useState('');
   const [venue, setVenue] = useState('');
   const [teamCount, setTeamCount] = useState<number>(8);
+  const [groupCount, setGroupCount] = useState<number>(2);
+  const [qualifiersPerGroup, setQualifiersPerGroup] = useState<number>(2);
+  const [legsPerMatchup, setLegsPerMatchup] = useState<1 | 2>(1);
   const [teamNames, setTeamNames] = useState<string[]>(() =>
     Array.from({ length: 16 }, (_, i) => `দল ${i + 1}`)
   );
@@ -323,6 +327,10 @@ export default function UserPortal({
           venue,
           teamCount,
           teamNames: teamNames.slice(0, teamCount),
+          format,
+          ...(format === 'group_knockout'
+            ? { groupCount, qualifiersPerGroup, legsPerMatchup }
+            : {}),
         }),
       });
       const data = (await res.json().catch(() => ({}))) as DynamicTournamentState & {
@@ -865,6 +873,52 @@ export default function UserPortal({
               নতুন টুর্নামেন্ট সেটআপ
             </h2>
 
+            {/* Tournament Mode Selector (Only one) */}
+            <div className="space-y-2">
+              <label className="block text-xs font-semibold text-[#ffcf4a]">
+                টুর্নামেন্ট মোড নির্বাচন করুন (যেকোনো একটি)
+              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFormat('knockout');
+                    if (![4, 8, 16, 32].includes(teamCount)) {
+                      handleTeamCountChange(8);
+                    }
+                  }}
+                  className={`p-3.5 rounded-xl border text-left cursor-pointer transition-colors ${
+                    format === 'knockout'
+                      ? 'bg-cyan-400/15 border-cyan-400 text-white'
+                      : 'bg-white/[0.04] border-white/12 text-[#8d97c4] hover:text-white'
+                  }`}
+                >
+                  <div className="text-sm font-bold text-white">🏆 শুধু নকআউট (Knockout)</div>
+                  <div className="text-[11px] text-[#8d97c4] mt-0.5">
+                    ৪, ৮, ১৬ বা ৩২ দলের সরাসরি নকআউট ব্র্যাকেট
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFormat('group_knockout');
+                    setGroupCount(2);
+                    setQualifiersPerGroup(2);
+                  }}
+                  className={`p-3.5 rounded-xl border text-left cursor-pointer transition-colors ${
+                    format === 'group_knockout'
+                      ? 'bg-cyan-400/15 border-cyan-400 text-white'
+                      : 'bg-white/[0.04] border-white/12 text-[#8d97c4] hover:text-white'
+                  }`}
+                >
+                  <div className="text-sm font-bold text-white">📊 গ্রুপ + নকআউট (Point Table)</div>
+                  <div className="text-[11px] text-[#8d97c4] mt-0.5">
+                    গ্রুপ পয়েন্ট টেবিল শেষে সেরা দলগুলো নকআউটে যাবে
+                  </div>
+                </button>
+              </div>
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
                 <label className="block text-xs text-[#8d97c4] mb-1">টুর্নামেন্টের নাম *</label>
@@ -902,27 +956,111 @@ export default function UserPortal({
               </div>
             </div>
 
-            <div className="space-y-2.5">
-              <label className="block text-xs font-semibold text-[#ffcf4a]">
-                দলের সংখ্যা নির্বাচন করুন (৪, ৮, ১৬ অথবা ৩২)
-              </label>
-              <div className="flex flex-wrap items-center gap-2">
-                {PRESET_TEAM_COUNTS.map((cnt) => (
-                  <button
-                    key={cnt}
-                    type="button"
-                    onClick={() => handleTeamCountChange(cnt)}
-                    className={`min-h-[40px] px-4 rounded-xl text-xs font-bold border cursor-pointer ${
-                      teamCount === cnt
-                        ? 'bg-cyan-400 text-slate-950 border-cyan-300'
-                        : 'bg-white/[0.05] text-white border-white/15 hover:bg-white/10'
-                    }`}
-                  >
-                    {toBn(cnt)} দল
-                  </button>
-                ))}
+            {format === 'knockout' ? (
+              <div className="space-y-2.5">
+                <label className="block text-xs font-semibold text-[#ffcf4a]">
+                  দলের সংখ্যা নির্বাচন করুন (৪, ৮, ১৬ অথবা ৩২)
+                </label>
+                <div className="flex flex-wrap items-center gap-2">
+                  {PRESET_TEAM_COUNTS.map((cnt) => (
+                    <button
+                      key={cnt}
+                      type="button"
+                      onClick={() => handleTeamCountChange(cnt)}
+                      className={`min-h-[40px] px-4 rounded-xl text-xs font-bold border cursor-pointer ${
+                        teamCount === cnt
+                          ? 'bg-cyan-400 text-slate-950 border-cyan-300'
+                          : 'bg-white/[0.05] text-white border-white/15 hover:bg-white/10'
+                      }`}
+                    >
+                      {toBn(cnt)} দল
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
+            ) : (
+              <div className="rounded-2xl bg-white/[0.04] border border-white/12 p-4 space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  <div>
+                    <label className="block text-xs text-[#8d97c4] mb-1">মোট দল (৪–৩২)</label>
+                    <input
+                      type="number"
+                      min={4}
+                      max={32}
+                      value={teamCount}
+                      onChange={(e) => {
+                        const val = Math.max(4, Math.min(32, Number(e.target.value) || 4));
+                        handleTeamCountChange(val);
+                      }}
+                      className="w-full min-h-[40px] rounded-xl bg-[#0a0f25] border border-white/15 px-3 text-sm text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-[#8d97c4] mb-1">মোট গ্রুপ</label>
+                    <select
+                      value={groupCount}
+                      onChange={(e) => {
+                        const gc = Number(e.target.value);
+                        setGroupCount(gc);
+                        const validQuals = [1, 2, 3, 4].filter(
+                          (q) =>
+                            q <= Math.floor(teamCount / gc) &&
+                            [2, 4, 8, 16, 32].includes(gc * q)
+                        );
+                        if (validQuals.length > 0 && !validQuals.includes(qualifiersPerGroup)) {
+                          setQualifiersPerGroup(validQuals[0]);
+                        }
+                      }}
+                      className="w-full min-h-[40px] rounded-xl bg-[#0a0f25] border border-white/15 px-3 text-sm text-white"
+                    >
+                      {[2, 3, 4, 6, 8]
+                        .filter((gc) => teamCount >= gc * 2)
+                        .map((gc) => (
+                          <option key={gc} value={gc}>
+                            {toBn(gc)} গ্রুপ
+                          </option>
+                        ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs text-[#8d97c4] mb-1">
+                      প্রতি গ্রুপ থেকে নকআউটে
+                    </label>
+                    <select
+                      value={qualifiersPerGroup}
+                      onChange={(e) => setQualifiersPerGroup(Number(e.target.value))}
+                      className="w-full min-h-[40px] rounded-xl bg-[#0a0f25] border border-white/15 px-3 text-sm text-white"
+                    >
+                      {[1, 2, 3, 4]
+                        .filter(
+                          (q) =>
+                            q <= Math.floor(teamCount / groupCount) &&
+                            [2, 4, 8, 16, 32].includes(groupCount * q)
+                        )
+                        .map((q) => (
+                          <option key={q} value={q}>
+                            শীর্ষ {toBn(q)} দল (মোট {toBn(groupCount * q)})
+                          </option>
+                        ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs text-[#8d97c4] mb-1">গ্রুপে ম্যাচ</label>
+                    <select
+                      value={legsPerMatchup}
+                      onChange={(e) => setLegsPerMatchup(Number(e.target.value) === 2 ? 2 : 1)}
+                      className="w-full min-h-[40px] rounded-xl bg-[#0a0f25] border border-white/15 px-3 text-sm text-white"
+                    >
+                      <option value={1}>১ বার করে (Single)</option>
+                      <option value={2}>২ বার করে (Home-Away)</option>
+                    </select>
+                  </div>
+                </div>
+                <div className="text-xs text-cyan-300 bg-cyan-500/10 border border-cyan-400/25 rounded-xl px-3 py-2">
+                  {toBn(groupCount)}টি গ্রুপ · প্রতি গ্রুপে ~{toBn(Math.floor(teamCount / groupCount))}টি দল · প্রতিটি গ্রুপ থেকে শীর্ষ {toBn(qualifiersPerGroup)}টি দল (মোট {toBn(groupCount * qualifiersPerGroup)} দল) নকআউট পর্বে যাবে।
+                </div>
+              </div>
+            )}
 
             <div className="space-y-2">
               <div className="text-xs text-[#8d97c4]">
