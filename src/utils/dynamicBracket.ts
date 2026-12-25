@@ -212,14 +212,14 @@ export function getMatchElapsedClock(
 
   const period = rec.period ?? '1H';
   if (!rec.done && period === '1H' && mins >= half) {
-    const extraMin = mins - half + 1;
+    const extraMin = mins - half;
     const extraSec = totalSec - half * 60;
     const exM = String(Math.floor(extraSec / 60)).padStart(2, '0');
     const exS = String(extraSec % 60).padStart(2, '0');
     return toBn(`${half}+${extraMin}' (${exM}:${exS})`);
   }
   if (!rec.done && period === '2H' && mins >= half * 2) {
-    const extraMin = mins - half * 2 + 1;
+    const extraMin = mins - half * 2;
     const extraSec = totalSec - half * 2 * 60;
     const exM = String(Math.floor(extraSec / 60)).padStart(2, '0');
     const exS = String(extraSec % 60).padStart(2, '0');
