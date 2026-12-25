@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import type { DynamicTournamentSummary } from '../types/tournament.ts';
 import { toBn } from '../utils/bracket.ts';
+import { getMatchElapsedClock } from '../utils/dynamicBracket.ts';
 import { getStoredUserToken } from './UserPortal.tsx';
 
 export default function LandingPage({
@@ -22,23 +23,33 @@ export default function LandingPage({
 }) {
   const [tournaments, setTournaments] = useState<DynamicTournamentSummary[]>([]);
   const [loading, setLoading] = useState(true);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const isLoggedIn = Boolean(getStoredUserToken());
 
   useEffect(() => {
     let active = true;
-    fetch('/api/tournaments', { cache: 'no-store' })
-      .then((r) => (r.ok ? r.json() : { tournaments: [] }))
-      .then((data: { tournaments?: DynamicTournamentSummary[] }) => {
-        if (active) setTournaments(data.tournaments ?? []);
-      })
-      .catch(() => {
-        if (active) setTournaments([]);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+    const load = () => {
+      fetch('/api/tournaments', { cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : { tournaments: [] }))
+        .then((data: { tournaments?: DynamicTournamentSummary[] }) => {
+          if (active) setTournaments(data.tournaments ?? []);
+        })
+        .catch(() => {
+          if (active) setTournaments([]);
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+    };
+    load();
+    const poll = window.setInterval(() => {
+      if (document.visibilityState !== 'hidden') load();
+    }, 5000);
+    const tick = window.setInterval(() => setNowMs(Date.now()), 1000);
     return () => {
       active = false;
+      window.clearInterval(poll);
+      window.clearInterval(tick);
     };
   }, []);
 
@@ -195,6 +206,59 @@ export default function LandingPage({
           </button>
         </div>
 
+        {(() => {
+          const liveItems = tournaments.flatMap((t) =>
+            (t.liveMatches ?? []).map((m) => ({ tournament: t, match: m }))
+          );
+          if (liveItems.length === 0) return null;
+          return (
+            <div className="space-y-3">
+              <div className="flex items-center gap-2 text-sm font-bold text-emerald-300">
+                <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
+                এখনই লাইভ চলছে ({toBn(liveItems.length)})
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                {liveItems.map(({ tournament, match }) => {
+                  const clock = getMatchElapsedClock(
+                    {
+                      sa: match.scoreA,
+                      sb: match.scoreB,
+                      done: false,
+                      w: null,
+                      startedAt: match.startedAt,
+                      paused: match.paused,
+                      elapsedSeconds: match.elapsedSeconds,
+                    },
+                    nowMs,
+                    match.halfMinutes ?? 45
+                  );
+                  return (
+                    <div
+                      key={`${tournament.id}-${match.matchNo}`}
+                      onClick={() => onNavigate(`/t/${tournament.slug}`)}
+                      className="rounded-2xl border border-emerald-400/35 bg-gradient-to-br from-emerald-500/10 to-[#0e142d]/95 p-4 space-y-2.5 cursor-pointer hover:border-emerald-300/60 transition-colors"
+                    >
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-[#8d97c4] truncate">{tournament.title}</span>
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold tabular-nums shrink-0">
+                          {match.paused ? `⏸ ${clock}` : clock || 'লাইভ'}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 text-sm font-bold text-white">
+                        <span className="flex-1 truncate">{match.teamAName}</span>
+                        <span className="px-3 py-1 rounded-xl bg-[#060a1a] border border-white/15 text-[#ffcf4a] tabular-nums shrink-0">
+                          {toBn(match.scoreA)} - {toBn(match.scoreB)}
+                        </span>
+                        <span className="flex-1 text-right truncate">{match.teamBName}</span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })()}
+
         {loading ? (
           <div className="py-10 text-center text-sm text-[#8d97c4]">টুর্নামেন্ট লোড হচ্ছে...</div>
         ) : tournaments.length === 0 ? (
@@ -221,9 +285,16 @@ export default function LandingPage({
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-semibold text-[#ffcf4a]">{toBn(t.teamCount)} দল</span>
-                    <span className="text-[#8d97c4] truncate max-w-[160px]">
-                      আয়োজক: {t.ownerName}
-                    </span>
+                    {(t.liveMatches?.length ?? 0) > 0 ? (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-semibold">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                        লাইভ ({toBn(t.liveMatches!.length)})
+                      </span>
+                    ) : (
+                      <span className="text-[#8d97c4] truncate max-w-[160px]">
+                        আয়োজক: {t.ownerName}
+                      </span>
+                    )}
                   </div>
                   <h3 className="font-bangla-display text-lg font-bold text-white leading-snug">
                     {t.title}

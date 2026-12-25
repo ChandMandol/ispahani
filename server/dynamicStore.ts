@@ -3,6 +3,7 @@ import type {
   DynamicMatchSource,
   DynamicTournamentState,
   DynamicTournamentSummary,
+  LiveMatchPreview,
   MatchEventItem,
   MatchRecord,
   PlayerPosition,
@@ -245,11 +246,11 @@ export async function listTournaments(ownerId?: string): Promise<DynamicTourname
   await ensureDbSchema();
   const db = getDbPool();
   const query = ownerId
-    ? `SELECT t.id, t.slug, t.owner_id, u.name AS owner_name, t.title, t.subtitle, t.venue, t.team_count, t.created_at, t.updated_at
+    ? `SELECT t.id, t.slug, t.owner_id, u.name AS owner_name, t.title, t.subtitle, t.venue, t.team_count, t.state, t.created_at, t.updated_at
        FROM tournaments t JOIN users u ON u.id = t.owner_id
        WHERE t.owner_id = $1
        ORDER BY t.updated_at DESC LIMIT 50`
-    : `SELECT t.id, t.slug, t.owner_id, u.name AS owner_name, t.title, t.subtitle, t.venue, t.team_count, t.created_at, t.updated_at
+    : `SELECT t.id, t.slug, t.owner_id, u.name AS owner_name, t.title, t.subtitle, t.venue, t.team_count, t.state, t.created_at, t.updated_at
        FROM tournaments t JOIN users u ON u.id = t.owner_id
        ORDER BY t.updated_at DESC LIMIT 30`;
   const { rows } = await db.query<{
@@ -261,22 +262,49 @@ export async function listTournaments(ownerId?: string): Promise<DynamicTourname
     subtitle: string;
     venue: string;
     team_count: number;
+    state: DynamicTournamentState;
     created_at: Date;
     updated_at: Date;
   }>(query, ownerId ? [ownerId] : []);
 
-  return rows.map((r) => ({
-    id: r.id,
-    slug: r.slug,
-    ownerId: r.owner_id,
-    ownerName: r.owner_name,
-    title: r.title,
-    subtitle: r.subtitle,
-    venue: r.venue,
-    teamCount: r.team_count,
-    createdAt: r.created_at.toISOString(),
-    updatedAt: r.updated_at.toISOString(),
-  }));
+  return rows.map((r) => {
+    const liveMatches: LiveMatchPreview[] = [];
+    const st = r.state;
+    if (st && st.matches && st.bracket) {
+      for (const def of st.bracket) {
+        const rec = st.matches[def.matchNo];
+        if (!rec || rec.done) continue;
+        const hasScore = typeof rec.sa === 'number' && typeof rec.sb === 'number';
+        if (!rec.startedAt && !rec.elapsedSeconds && !hasScore) continue;
+        const [teamAId, teamBId] = resolveDynamicMatchTeams(def.matchNo, st.bracket, st.matches);
+        liveMatches.push({
+          matchNo: def.matchNo,
+          teamAName: (teamAId && st.teams?.[teamAId]?.name) || 'দল ১',
+          teamBName: (teamBId && st.teams?.[teamBId]?.name) || 'দল ২',
+          scoreA: rec.sa ?? 0,
+          scoreB: rec.sb ?? 0,
+          startedAt: rec.startedAt ?? null,
+          paused: rec.paused ?? false,
+          elapsedSeconds: rec.elapsedSeconds ?? 0,
+          halfMinutes: st.halfMinutes ?? 45,
+        });
+      }
+    }
+
+    return {
+      id: r.id,
+      slug: r.slug,
+      ownerId: r.owner_id,
+      ownerName: r.owner_name,
+      title: r.title,
+      subtitle: r.subtitle,
+      venue: r.venue,
+      teamCount: r.team_count,
+      liveMatches,
+      createdAt: r.created_at.toISOString(),
+      updatedAt: r.updated_at.toISOString(),
+    };
+  });
 }
 
 export async function getDynamicTournamentBySlug(

@@ -119,6 +119,18 @@ export interface DynamicMatchDef {
   venue?: string;
 }
 
+export interface LiveMatchPreview {
+  matchNo: number;
+  teamAName: string;
+  teamBName: string;
+  scoreA: number;
+  scoreB: number;
+  startedAt?: string | null;
+  paused?: boolean;
+  elapsedSeconds?: number;
+  halfMinutes?: number;
+}
+
 export interface DynamicTournamentSummary {
   id: string;
   slug: string;
@@ -130,6 +142,7 @@ export interface DynamicTournamentSummary {
   venues?: string[];
   halfMinutes?: number;
   teamCount: number;
+  liveMatches?: LiveMatchPreview[];
   createdAt: string;
   updatedAt: string;
 }
