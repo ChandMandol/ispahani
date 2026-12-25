@@ -37,7 +37,7 @@ import {
   updateDynamicTeam,
   updateDynamicTeamPlayer,
   updateUserProfile,
-  verifyUserToken,
+  verifyActiveUserToken,
 } from './dynamicStore.ts';
 import {
   UPLOADS_DIR,
@@ -146,8 +146,8 @@ function requireAdmin(
   next();
 }
 
-function getRequestUser(req: express.Request): UserProfile | null {
-  return verifyUserToken(extractBearerToken(req));
+async function getRequestUser(req: express.Request): Promise<UserProfile | null> {
+  return verifyActiveUserToken(extractBearerToken(req));
 }
 
 function sendDynamicResult(
@@ -460,9 +460,9 @@ export function createApiApp(): express.Express {
   });
 
   // ---- User Accounts & Dynamic Multi-Tournament API ----
-  app.get('/api/auth/me', (req, res) => {
+  app.get('/api/auth/me', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    res.json({ user: getRequestUser(req), googleClientId: getGoogleClientId() || null });
+    res.json({ user: await getRequestUser(req), googleClientId: getGoogleClientId() || null });
   });
 
   app.post('/api/auth/google', async (req, res) => {
@@ -486,7 +486,7 @@ export function createApiApp(): express.Express {
   });
 
   app.put('/api/auth/profile', async (req, res) => {
-    const user = getRequestUser(req);
+    const user = await getRequestUser(req);
     if (!user) {
       res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
       return;
@@ -503,7 +503,7 @@ export function createApiApp(): express.Express {
   });
 
   app.post('/api/auth/change-password', async (req, res) => {
-    const user = getRequestUser(req);
+    const user = await getRequestUser(req);
     if (!user) {
       res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
       return;
@@ -521,7 +521,7 @@ export function createApiApp(): express.Express {
   });
 
   app.post('/api/auth/set-initial-password', async (req, res) => {
-    const user = getRequestUser(req);
+    const user = await getRequestUser(req);
     if (!user) {
       res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
       return;
@@ -575,7 +575,7 @@ export function createApiApp(): express.Express {
   });
 
   app.get('/api/my/tournaments', async (req, res) => {
-    const user = getRequestUser(req);
+    const user = await getRequestUser(req);
     if (!user) {
       res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
       return;
@@ -589,7 +589,7 @@ export function createApiApp(): express.Express {
   });
 
   app.post('/api/tournaments', async (req, res) => {
-    const user = getRequestUser(req);
+    const user = await getRequestUser(req);
     if (!user) {
       res.status(401).json({ error: 'টুর্নামেন্ট তৈরি করতে লগইন করুন।' });
       return;
@@ -627,7 +627,7 @@ export function createApiApp(): express.Express {
   });
 
   app.delete('/api/tournaments/:slug', async (req, res) => {
-    const user = getRequestUser(req);
+    const user = await getRequestUser(req);
     if (!user) {
       res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
       return;
@@ -641,7 +641,7 @@ export function createApiApp(): express.Express {
   });
 
   app.put('/api/tournaments/:slug/matches/:no', async (req, res) => {
-    const user = getRequestUser(req);
+    const user = await getRequestUser(req);
     if (!user) {
       res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
       return;
@@ -666,7 +666,7 @@ export function createApiApp(): express.Express {
   });
 
   app.put('/api/tournaments/:slug/matches/:no/matchup', async (req, res) => {
-    const user = getRequestUser(req);
+    const user = await getRequestUser(req);
     if (!user) {
       res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
       return;
@@ -685,7 +685,7 @@ export function createApiApp(): express.Express {
   });
 
   app.delete('/api/tournaments/:slug/matches/:no', async (req, res) => {
-    const user = getRequestUser(req);
+    const user = await getRequestUser(req);
     if (!user) {
       res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
       return;
@@ -695,7 +695,7 @@ export function createApiApp(): express.Express {
   });
 
   app.put('/api/tournaments/:slug/matches/:no/info', async (req, res) => {
-    const user = getRequestUser(req);
+    const user = await getRequestUser(req);
     if (!user) {
       res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
       return;
@@ -712,7 +712,7 @@ export function createApiApp(): express.Express {
   });
 
   app.put('/api/tournaments/:slug/teams/:id', async (req, res) => {
-    const user = getRequestUser(req);
+    const user = await getRequestUser(req);
     if (!user) {
       res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
       return;
@@ -728,7 +728,7 @@ export function createApiApp(): express.Express {
   });
 
   app.post('/api/tournaments/:slug/teams/:id/logo', async (req, res) => {
-    const user = getRequestUser(req);
+    const user = await getRequestUser(req);
     if (!user) {
       res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
       return;
@@ -738,7 +738,7 @@ export function createApiApp(): express.Express {
   });
 
   app.delete('/api/tournaments/:slug/teams/:id/logo', async (req, res) => {
-    const user = getRequestUser(req);
+    const user = await getRequestUser(req);
     if (!user) {
       res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
       return;
@@ -747,7 +747,7 @@ export function createApiApp(): express.Express {
   });
 
   app.post('/api/tournaments/:slug/teams/:id/players', async (req, res) => {
-    const user = getRequestUser(req);
+    const user = await getRequestUser(req);
     if (!user) {
       res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
       return;
@@ -763,7 +763,7 @@ export function createApiApp(): express.Express {
   });
 
   app.put('/api/tournaments/:slug/teams/:id/players/:playerId', async (req, res) => {
-    const user = getRequestUser(req);
+    const user = await getRequestUser(req);
     if (!user) {
       res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
       return;
@@ -785,7 +785,7 @@ export function createApiApp(): express.Express {
   });
 
   app.delete('/api/tournaments/:slug/teams/:id/players/:playerId', async (req, res) => {
-    const user = getRequestUser(req);
+    const user = await getRequestUser(req);
     if (!user) {
       res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
       return;
@@ -802,7 +802,7 @@ export function createApiApp(): express.Express {
   });
 
   app.post('/api/tournaments/:slug/matches/:no/start', async (req, res) => {
-    const user = getRequestUser(req);
+    const user = await getRequestUser(req);
     if (!user) {
       res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
       return;
@@ -818,7 +818,7 @@ export function createApiApp(): express.Express {
   });
 
   app.post('/api/tournaments/:slug/matches/:no/pause', async (req, res) => {
-    const user = getRequestUser(req);
+    const user = await getRequestUser(req);
     if (!user) {
       res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
       return;
@@ -831,7 +831,7 @@ export function createApiApp(): express.Express {
   });
 
   app.post('/api/tournaments/:slug/matches/:no/period', async (req, res) => {
-    const user = getRequestUser(req);
+    const user = await getRequestUser(req);
     if (!user) {
       res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
       return;
@@ -854,7 +854,7 @@ export function createApiApp(): express.Express {
   });
 
   app.put('/api/tournaments/:slug/matches/:no/lineup', async (req, res) => {
-    const user = getRequestUser(req);
+    const user = await getRequestUser(req);
     if (!user) {
       res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
       return;
@@ -870,7 +870,7 @@ export function createApiApp(): express.Express {
   });
 
   app.post('/api/tournaments/:slug/matches/:no/events', async (req, res) => {
-    const user = getRequestUser(req);
+    const user = await getRequestUser(req);
     if (!user) {
       res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
       return;
@@ -896,7 +896,7 @@ export function createApiApp(): express.Express {
   });
 
   app.put('/api/tournaments/:slug/matches/:no/motm', async (req, res) => {
-    const user = getRequestUser(req);
+    const user = await getRequestUser(req);
     if (!user) {
       res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
       return;
@@ -912,7 +912,7 @@ export function createApiApp(): express.Express {
   });
 
   app.post('/api/tournaments/:slug/moderators', async (req, res) => {
-    const user = getRequestUser(req);
+    const user = await getRequestUser(req);
     if (!user) {
       res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
       return;
@@ -922,7 +922,7 @@ export function createApiApp(): express.Express {
   });
 
   app.delete('/api/tournaments/:slug/moderators/:modId', async (req, res) => {
-    const user = getRequestUser(req);
+    const user = await getRequestUser(req);
     if (!user) {
       res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
       return;
@@ -934,7 +934,7 @@ export function createApiApp(): express.Express {
   });
 
   app.delete('/api/tournaments/:slug/matches/:no/events/:eventId', async (req, res) => {
-    const user = getRequestUser(req);
+    const user = await getRequestUser(req);
     if (!user) {
       res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
       return;
@@ -947,7 +947,7 @@ export function createApiApp(): express.Express {
   });
 
   app.put('/api/tournaments/:slug/settings', async (req, res) => {
-    const user = getRequestUser(req);
+    const user = await getRequestUser(req);
     if (!user) {
       res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
       return;
@@ -969,7 +969,7 @@ export function createApiApp(): express.Express {
   });
 
   app.post('/api/tournaments/:slug/media/:kind', async (req, res) => {
-    const user = getRequestUser(req);
+    const user = await getRequestUser(req);
     if (!user) {
       res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
       return;
@@ -984,7 +984,7 @@ export function createApiApp(): express.Express {
   });
 
   app.delete('/api/tournaments/:slug/media/:kind', async (req, res) => {
-    const user = getRequestUser(req);
+    const user = await getRequestUser(req);
     if (!user) {
       res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
       return;

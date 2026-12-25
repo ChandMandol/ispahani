@@ -85,6 +85,33 @@ export function verifyUserToken(token: string | undefined): UserProfile | null {
   }
 }
 
+export async function verifyActiveUserToken(
+  token: string | undefined
+): Promise<UserProfile | null> {
+  const parsed = verifyUserToken(token);
+  if (!parsed) return null;
+  if (!isDatabaseConfigured()) return parsed;
+  try {
+    await ensureDbSchema();
+    const db = getDbPool();
+    const { rows } = await db.query<{
+      id: string;
+      name: string;
+      email: string;
+      password_set: boolean;
+    }>('SELECT id, name, email, password_set FROM users WHERE id = $1', [parsed.id]);
+    if (!rows[0]) return null;
+    return {
+      id: rows[0].id,
+      name: rows[0].name,
+      email: rows[0].email,
+      ...(rows[0].password_set === false ? { needsPasswordSetup: true } : {}),
+    };
+  } catch {
+    return null;
+  }
+}
+
 export async function registerUser(input: {
   name: string;
   email: string;

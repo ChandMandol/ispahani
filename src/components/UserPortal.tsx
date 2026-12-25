@@ -227,6 +227,10 @@ export default function UserPortal({
       if (res.ok) {
         const data = (await res.json()) as { tournaments: DynamicTournamentSummary[] };
         setMyTournaments(data.tournaments || []);
+      } else if (res.status === 401) {
+        setStoredUserToken(null);
+        setToken(null);
+        setUser(null);
       }
     } finally {
       setLoadingList(false);
