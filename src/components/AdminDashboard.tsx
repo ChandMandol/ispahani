@@ -2,8 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Calendar,
   CheckCircle2,
+  ExternalLink,
   Eye,
   EyeOff,
+  Globe,
   Image as ImageIcon,
   Lock,
   LogOut,
@@ -18,6 +20,7 @@ import {
 } from 'lucide-react';
 import type {
   AuthStatusResponse,
+  DynamicTournamentSummary,
   MatchRecord,
   MatchSource,
   PublicTournamentState,
@@ -39,7 +42,7 @@ import {
   type RoundKey,
 } from '../utils/bracket.ts';
 
-type AdminTab = 'matches' | 'teams' | 'media' | 'security';
+type AdminTab = 'super' | 'matches' | 'teams' | 'media' | 'security';
 
 function readFileAsDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -649,7 +652,18 @@ export default function AdminDashboard({
   const [authLoading, setAuthLoading] = useState(false);
 
   const [state, setState] = useState<PublicTournamentState | null>(null);
-  const [tab, setTab] = useState<AdminTab>('matches');
+  const [tab, setTab] = useState<AdminTab>('super');
+  const [superData, setSuperData] = useState<{
+    stats: { totalUsers: number; totalTournaments: number; totalLiveMatches: number };
+    users: Array<{
+      id: string;
+      name: string;
+      email: string;
+      tournamentCount: number;
+      createdAt: string;
+    }>;
+    tournaments: DynamicTournamentSummary[];
+  } | null>(null);
   const [roundFilter, setRoundFilter] = useState<'all' | RoundKey>('all');
   const [toast, setToast] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
@@ -696,6 +710,17 @@ export default function AdminDashboard({
     }
   }, []);
 
+  const fetchSuperOverview = useCallback(async (tok: string | null) => {
+    if (!tok) return;
+    const res = await fetch('/api/admin/super/overview', {
+      cache: 'no-store',
+      headers: { Authorization: `Bearer ${tok}` },
+    });
+    if (res.ok) {
+      setSuperData(await res.json());
+    }
+  }, []);
+
   useEffect(() => {
     fetchAuthStatus(token);
   }, [fetchAuthStatus, token]);
@@ -703,8 +728,9 @@ export default function AdminDashboard({
   useEffect(() => {
     if (authStatus?.authenticated) {
       fetchTournament();
+      fetchSuperOverview(token);
     }
-  }, [authStatus?.authenticated, fetchTournament]);
+  }, [authStatus?.authenticated, fetchTournament, fetchSuperOverview, token]);
 
   const apiCall = useCallback(
     async (url: string, options: RequestInit = {}) => {
@@ -1152,6 +1178,7 @@ export default function AdminDashboard({
   );
 
   const navItems: { id: AdminTab; label: string; shortLabel: string; icon: typeof Trophy }[] = [
+    { id: 'super', label: 'KhelaLive কন্ট্রোল', shortLabel: 'KhelaLive', icon: Globe },
     { id: 'matches', label: 'ম্যাচ ও স্কোর', shortLabel: 'ম্যাচ', icon: Trophy },
     { id: 'teams', label: 'দল ও লোগো', shortLabel: 'দল', icon: Users },
     { id: 'media', label: 'ব্যানার ও সূচি', shortLabel: 'সূচি', icon: Calendar },
@@ -1292,6 +1319,164 @@ export default function AdminDashboard({
               <CheckCircle2 className="w-5 h-5 shrink-0" />
               <span>চ্যাম্পিয়ন: {championTeam.name}</span>
             </div>
+          )}
+
+          {/* TAB 0: KHELALIVE SUPER ADMIN */}
+          {tab === 'super' && (
+            <section className="space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-bangla-display text-xl font-bold text-white">
+                    KhelaLive সুপার অ্যাডমিন কন্ট্রোল
+                  </h2>
+                  <p className="text-xs text-[#8d97c4]">
+                    প্ল্যাটফর্মের সব ইউজার এবং তাদের তৈরি করা সব টুর্নামেন্ট এখান থেকে নিয়ন্ত্রণ করুন।
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => fetchSuperOverview(token)}
+                  className="min-h-[38px] px-3.5 rounded-xl border border-white/15 bg-white/[0.06] text-xs font-semibold text-white hover:bg-white/10 inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  রিফ্রেশ
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="rounded-2xl bg-[#0e142d]/90 border border-white/10 p-4">
+                  <div className="text-xs text-[#8d97c4]">মোট ইউজার</div>
+                  <div className="font-bangla-display text-2xl font-bold text-white mt-1 tabular-nums">
+                    {toBn(superData?.stats.totalUsers ?? 0)}
+                  </div>
+                </div>
+                <div className="rounded-2xl bg-[#0e142d]/90 border border-white/10 p-4">
+                  <div className="text-xs text-[#8d97c4]">মোট টুর্নামেন্ট</div>
+                  <div className="font-bangla-display text-2xl font-bold text-[#ffcf4a] mt-1 tabular-nums">
+                    {toBn(superData?.stats.totalTournaments ?? 0)}
+                  </div>
+                </div>
+                <div className="rounded-2xl bg-[#0e142d]/90 border border-white/10 p-4">
+                  <div className="text-xs text-[#8d97c4]">চলমান লাইভ ম্যাচ</div>
+                  <div className="font-bangla-display text-2xl font-bold text-emerald-300 mt-1 tabular-nums">
+                    {toBn(superData?.stats.totalLiveMatches ?? 0)}
+                  </div>
+                </div>
+              </div>
+
+              {/* All User Tournaments */}
+              <div className="rounded-2xl bg-[#0e142d]/90 border border-white/10 p-4 sm:p-5 space-y-3">
+                <h3 className="font-bangla-display text-base font-bold text-white">
+                  সব টুর্নামেন্ট ({toBn(superData?.tournaments.length ?? 0)})
+                </h3>
+                {!superData || superData.tournaments.length === 0 ? (
+                  <p className="text-xs text-[#8d97c4]">কোনো টুর্নামেন্ট পাওয়া যায়নি।</p>
+                ) : (
+                  <div className="space-y-2">
+                    {superData.tournaments.map((t) => (
+                      <div
+                        key={t.id}
+                        className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white/[0.04] border border-white/10 px-3.5 py-2.5 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <div className="font-semibold text-white truncate">
+                            {t.title}{' '}
+                            <span className="text-[#ffcf4a] ml-1">({toBn(t.teamCount)} দল)</span>
+                          </div>
+                          <div className="text-[11px] text-[#8d97c4]">
+                            আয়োজক: {t.ownerName} · /t/{t.slug}
+                            {(t.liveMatches?.length ?? 0) > 0 && (
+                              <span className="ml-2 text-emerald-300 font-semibold">
+                                · 🔴 লাইভ ({toBn(t.liveMatches!.length)})
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <a
+                            href={`/t/${t.slug}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="min-h-[34px] px-3 rounded-lg bg-cyan-400/15 border border-cyan-400/30 text-cyan-200 inline-flex items-center gap-1 font-semibold"
+                          >
+                            <ExternalLink className="w-3 h-3" />
+                            দেখুন
+                          </a>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              try {
+                                await apiCall(`/api/admin/super/tournaments/${t.slug}`, {
+                                  method: 'DELETE',
+                                });
+                                showToast('ok', `"${t.title}" ডিলিট হয়েছে`);
+                                await fetchSuperOverview(token);
+                              } catch (err) {
+                                showToast(
+                                  'err',
+                                  err instanceof Error ? err.message : 'ডিলিট করা যায়নি'
+                                );
+                              }
+                            }}
+                            className="min-h-[34px] px-3 rounded-lg border border-rose-400/25 text-rose-300 hover:bg-rose-500/15 inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                            ডিলিট
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* All Registered Users */}
+              <div className="rounded-2xl bg-[#0e142d]/90 border border-white/10 p-4 sm:p-5 space-y-3">
+                <h3 className="font-bangla-display text-base font-bold text-white">
+                  সব ইউজার ({toBn(superData?.users.length ?? 0)})
+                </h3>
+                {!superData || superData.users.length === 0 ? (
+                  <p className="text-xs text-[#8d97c4]">কোনো ইউজার পাওয়া যায়নি।</p>
+                ) : (
+                  <div className="space-y-2">
+                    {superData.users.map((u) => (
+                      <div
+                        key={u.id}
+                        className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white/[0.04] border border-white/10 px-3.5 py-2.5 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <div className="font-semibold text-white truncate">{u.name}</div>
+                          <div className="text-[11px] text-[#8d97c4]">
+                            {u.email} · টুর্নামেন্ট: {toBn(u.tournamentCount)}টি
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              await apiCall(`/api/admin/super/users/${u.id}`, {
+                                method: 'DELETE',
+                              });
+                              showToast('ok', `ইউজার "${u.name}" ডিলিট হয়েছে`);
+                              await fetchSuperOverview(token);
+                            } catch (err) {
+                              showToast(
+                                'err',
+                                err instanceof Error ? err.message : 'ডিলিট করা যায়নি'
+                              );
+                            }
+                          }}
+                          className="min-h-[34px] px-3 rounded-lg border border-rose-400/25 text-rose-300 hover:bg-rose-500/15 inline-flex items-center gap-1 cursor-pointer shrink-0"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                          ইউজার ডিলিট
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </section>
           )}
 
           {/* TAB 1: MATCHES */}
@@ -1851,7 +2036,7 @@ export default function AdminDashboard({
       {/* Mobile Bottom Tab Bar */}
       <nav
         aria-label="অ্যাডমিন নেভিগেশন"
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-[#0b1026]/95 backdrop-blur-md border-t border-white/10 grid grid-cols-4 h-16"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-[#0b1026]/95 backdrop-blur-md border-t border-white/10 grid grid-cols-5 h-16"
       >
         {navItems.map((item) => {
           const Icon = item.icon;

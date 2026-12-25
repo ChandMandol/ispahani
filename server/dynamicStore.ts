@@ -1109,3 +1109,85 @@ export async function setDynamicMatchPeriod(
   }
   return { ok: true, tournament: await saveDynamicTournament(state) };
 }
+
+export async function getSuperAdminOverview(): Promise<{
+  stats: { totalUsers: number; totalTournaments: number; totalLiveMatches: number };
+  users: Array<{
+    id: string;
+    name: string;
+    email: string;
+    tournamentCount: number;
+    createdAt: string;
+  }>;
+  tournaments: DynamicTournamentSummary[];
+}> {
+  if (!isDatabaseConfigured()) {
+    return {
+      stats: { totalUsers: 0, totalTournaments: 0, totalLiveMatches: 0 },
+      users: [],
+      tournaments: [],
+    };
+  }
+  await ensureDbSchema();
+  const db = getDbPool();
+  const [userRows, tournaments] = await Promise.all([
+    db.query<{
+      id: string;
+      name: string;
+      email: string;
+      tournament_count: string;
+      created_at: Date;
+    }>(
+      `SELECT u.id, u.name, u.email, COUNT(t.id)::text AS tournament_count, u.created_at
+       FROM users u
+       LEFT JOIN tournaments t ON t.owner_id = u.id
+       GROUP BY u.id
+       ORDER BY u.created_at DESC
+       LIMIT 200`
+    ),
+    listTournaments(),
+  ]);
+
+  const totalLiveMatches = tournaments.reduce(
+    (sum, t) => sum + (t.liveMatches?.length ?? 0),
+    0
+  );
+
+  return {
+    stats: {
+      totalUsers: userRows.rows.length,
+      totalTournaments: tournaments.length,
+      totalLiveMatches,
+    },
+    users: userRows.rows.map((u) => ({
+      id: u.id,
+      name: u.name,
+      email: u.email,
+      tournamentCount: Number(u.tournament_count) || 0,
+      createdAt: u.created_at.toISOString(),
+    })),
+    tournaments,
+  };
+}
+
+export async function adminDeleteUser(
+  userId: string
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!isDatabaseConfigured()) return { ok: false, error: 'DATABASE_URL সেট করা নেই।' };
+  await ensureDbSchema();
+  const db = getDbPool();
+  const res = await db.query('DELETE FROM users WHERE id = $1', [userId]);
+  if (!res.rowCount) return { ok: false, error: 'ইউজার পাওয়া যায়নি।' };
+  return { ok: true };
+}
+
+export async function adminDeleteTournament(
+  slug: string
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!isDatabaseConfigured()) return { ok: false, error: 'DATABASE_URL সেট করা নেই।' };
+  await ensureDbSchema();
+  const db = getDbPool();
+  const res = await db.query('DELETE FROM tournaments WHERE slug = $1', [slug]);
+  if (!res.rowCount) return { ok: false, error: 'টুর্নামেন্ট পাওয়া যায়নি।' };
+  return { ok: true };
+}

@@ -6,10 +6,13 @@ import type { DynamicTournamentState, PublicTournamentState, UserProfile } from 
 import {
   addDynamicMatchEvent,
   addDynamicTeamPlayer,
+  adminDeleteTournament,
+  adminDeleteUser,
   createDynamicTournament,
   deleteDynamicMatch,
   deleteDynamicTournament,
   getDynamicTournamentBySlug,
+  getSuperAdminOverview,
   listTournaments,
   loginUser,
   registerUser,
@@ -419,6 +422,34 @@ export function createApiApp(): express.Express {
         schedule: req.body?.schedule,
       })
     );
+  });
+
+  // ---- KhelaLive Super Admin API ----
+  app.get('/api/admin/super/overview', requireAdmin, async (_req, res) => {
+    try {
+      res.setHeader('Cache-Control', 'no-store');
+      res.json(await getSuperAdminOverview());
+    } catch {
+      res.status(500).json({ error: 'সুপার অ্যাডমিন তথ্য লোড করা যায়নি।' });
+    }
+  });
+
+  app.delete('/api/admin/super/users/:id', requireAdmin, async (req, res) => {
+    const result = await adminDeleteUser(req.params.id);
+    if ('error' in result) {
+      res.status(404).json({ error: result.error });
+      return;
+    }
+    res.json({ ok: true });
+  });
+
+  app.delete('/api/admin/super/tournaments/:slug', requireAdmin, async (req, res) => {
+    const result = await adminDeleteTournament(req.params.slug);
+    if ('error' in result) {
+      res.status(404).json({ error: result.error });
+      return;
+    }
+    res.json({ ok: true });
   });
 
   // ---- User Accounts & Dynamic Multi-Tournament API ----
