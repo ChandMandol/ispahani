@@ -1,14 +1,17 @@
 import { useEffect, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowRight,
   Calendar,
   ExternalLink,
   Layers,
   LogIn,
+  Menu,
   Radio,
   Share2,
   Sparkles,
   Users,
+  X,
 } from 'lucide-react';
 import type { DynamicTournamentSummary } from '../types/tournament.ts';
 import { toBn } from '../utils/bracket.ts';
@@ -23,6 +26,7 @@ export default function LandingPage({
   const [tournaments, setTournaments] = useState<DynamicTournamentSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const isLoggedIn = Boolean(getStoredUserToken());
 
   useEffect(() => {
@@ -77,7 +81,7 @@ export default function LandingPage({
             </div>
           </button>
 
-          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+          <div className="hidden sm:flex items-center gap-3 shrink-0">
             <a
               href="#live-tournaments"
               className="hidden md:inline-flex text-xs font-medium text-slate-300 hover:text-white px-2.5 py-1.5"
@@ -87,23 +91,112 @@ export default function LandingPage({
             <button
               type="button"
               onClick={() => onNavigate(isLoggedIn ? '/dashboard' : '/login')}
-              className="min-h-[34px] sm:min-h-[38px] px-2.5 sm:px-3.5 rounded-xl border border-white/15 bg-white/[0.06] text-[11px] sm:text-xs font-semibold text-white hover:bg-white/10 inline-flex items-center gap-1.5 cursor-pointer"
+              className="min-h-[38px] px-3.5 rounded-xl border border-white/15 bg-white/[0.06] text-xs font-semibold text-white hover:bg-white/10 inline-flex items-center gap-1.5 cursor-pointer"
             >
               <LogIn className="w-3.5 h-3.5 shrink-0" />
-              <span className="sm:hidden">{isLoggedIn ? 'ড্যাশবোর্ড' : 'লগইন'}</span>
-              <span className="hidden sm:inline">{isLoggedIn ? 'আমার ড্যাশবোর্ড' : 'লগইন'}</span>
+              <span>{isLoggedIn ? 'আমার ড্যাশবোর্ড' : 'লগইন'}</span>
             </button>
             <button
               type="button"
               onClick={() => onNavigate('/dashboard')}
-              className="min-h-[34px] sm:min-h-[38px] px-2.5 sm:px-4 rounded-xl text-[11px] sm:text-xs font-semibold bg-gradient-to-r from-[#7c5cff] to-[#ff4fa3] text-white shadow-lg hover:opacity-95 cursor-pointer"
+              className="min-h-[38px] px-4 rounded-xl text-xs font-semibold bg-gradient-to-r from-[#7c5cff] to-[#ff4fa3] text-white shadow-lg hover:opacity-95 cursor-pointer"
             >
-              <span className="sm:hidden">তৈরি করুন</span>
-              <span className="hidden sm:inline">টুর্নামেন্ট তৈরি করুন</span>
+              টুর্নামেন্ট তৈরি করুন
             </button>
           </div>
+
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(true)}
+            aria-label="মেনু খুলুন"
+            className="sm:hidden min-h-[36px] min-w-[36px] p-2 rounded-xl border border-white/15 bg-white/[0.06] text-white inline-flex items-center justify-center cursor-pointer shrink-0"
+          >
+            <Menu className="w-5 h-5" />
+          </button>
         </div>
       </header>
+
+      {/* Mobile Sidebar Drawer */}
+      <AnimatePresence>
+        {mobileMenuOpen && (
+          <div className="fixed inset-0 z-50 sm:hidden">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setMobileMenuOpen(false)}
+              className="fixed inset-0 bg-black/70 backdrop-blur-sm"
+            />
+            <motion.aside
+              initial={{ x: '100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '100%' }}
+              transition={{ type: 'spring', stiffness: 340, damping: 32 }}
+              className="fixed inset-y-0 right-0 w-72 max-w-[82vw] bg-[#0b1128] border-l border-white/15 p-5 flex flex-col justify-between shadow-2xl"
+            >
+              <div className="space-y-5">
+                <div className="flex items-center justify-between border-b border-white/10 pb-3.5">
+                  <div className="flex items-center gap-2">
+                    <img
+                      src="/logo.png"
+                      alt="KhelaLive"
+                      className="h-8 w-auto object-contain rounded-lg"
+                    />
+                    <span className="font-bangla-display text-base font-extrabold text-white">
+                      KhelaLive
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setMobileMenuOpen(false)}
+                    aria-label="বন্ধ করুন"
+                    className="p-2 rounded-xl bg-white/[0.06] text-white cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <nav className="flex flex-col gap-2">
+                  <a
+                    href="#live-tournaments"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="min-h-[42px] px-3.5 rounded-xl bg-white/[0.04] border border-white/10 text-sm font-medium text-slate-200 flex items-center gap-2.5"
+                  >
+                    <Radio className="w-4 h-4 text-cyan-300" />
+                    চলমান টুর্নামেন্টসমূহ
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      onNavigate(isLoggedIn ? '/dashboard' : '/login');
+                    }}
+                    className="min-h-[42px] px-3.5 rounded-xl bg-white/[0.04] border border-white/10 text-sm font-semibold text-white flex items-center gap-2.5 text-left cursor-pointer"
+                  >
+                    <LogIn className="w-4 h-4 text-[#ffcf4a]" />
+                    {isLoggedIn ? 'আমার ড্যাশবোর্ড' : 'অ্যাকাউন্ট লগইন'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      onNavigate('/dashboard');
+                    }}
+                    className="min-h-[44px] px-3.5 rounded-xl bg-gradient-to-r from-[#7c5cff] to-[#ff4fa3] text-sm font-semibold text-white flex items-center justify-center gap-2 shadow-lg cursor-pointer mt-1"
+                  >
+                    টুর্নামেন্ট তৈরি করুন
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                </nav>
+              </div>
+
+              <div className="text-[11px] text-[#8d97c4] border-t border-white/10 pt-3">
+                KhelaLive · নকআউট ব্র্যাকেট ও লাইভ স্কোরবোর্ড
+              </div>
+            </motion.aside>
+          </div>
+        )}
+      </AnimatePresence>
 
       {/* Hero Section */}
       <section className="relative overflow-hidden">

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowLeft, Clock, GitBranch, LayoutGrid, Trophy, Users, Volume2, VolumeX, X } from 'lucide-react';
+import { ArrowLeft, Clock, GitBranch, LayoutGrid, Menu, Trophy, Users, Volume2, VolumeX, X } from 'lucide-react';
 import type {
   DynamicMatchDef,
   DynamicTournamentState,
@@ -362,6 +362,7 @@ export default function DynamicTournamentView({
     return () => window.clearInterval(t);
   }, []);
   const lastUpdatedAtRef = useRef<string | null>(null);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [soundMuted, setSoundMuted] = useState<boolean>(() => {
     try {
       return localStorage.getItem('khelalive_sound_muted') === '1';
@@ -631,7 +632,7 @@ export default function DynamicTournamentView({
                 });
               }}
               title={soundMuted ? 'সাউন্ড চালু করুন' : 'সাউন্ড মিউট করুন'}
-              className="min-h-[32px] sm:min-h-[36px] px-2 sm:px-2.5 rounded-xl border border-white/15 bg-white/[0.06] text-[11px] sm:text-xs font-medium text-white hover:bg-white/10 cursor-pointer inline-flex items-center gap-1"
+              className="min-h-[34px] sm:min-h-[36px] px-2 sm:px-2.5 rounded-xl border border-white/15 bg-white/[0.06] text-[11px] sm:text-xs font-medium text-white hover:bg-white/10 cursor-pointer inline-flex items-center gap-1"
             >
               {soundMuted ? (
                 <VolumeX className="w-3.5 h-3.5 text-rose-300" />
@@ -643,21 +644,94 @@ export default function DynamicTournamentView({
             <button
               type="button"
               onClick={() => onNavigate('/dashboard')}
-              className="min-h-[32px] sm:min-h-[36px] px-2.5 sm:px-3 rounded-xl border border-white/15 bg-white/[0.06] text-[11px] sm:text-xs font-medium text-white hover:bg-white/10 cursor-pointer"
+              className="hidden sm:inline-flex min-h-[36px] px-3 rounded-xl border border-white/15 bg-white/[0.06] text-xs font-medium text-white hover:bg-white/10 cursor-pointer items-center"
             >
               ড্যাশবোর্ড
             </button>
             <button
               type="button"
               onClick={() => onNavigate('/')}
-              className="min-h-[32px] sm:min-h-[36px] px-2 sm:px-3 rounded-xl border border-white/15 bg-white/[0.06] text-[11px] sm:text-xs font-medium text-[#8d97c4] hover:text-white inline-flex items-center gap-1 cursor-pointer"
+              className="hidden sm:inline-flex min-h-[36px] px-3 rounded-xl border border-white/15 bg-white/[0.06] text-xs font-medium text-[#8d97c4] hover:text-white items-center gap-1 cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              <span className="hidden xs:inline sm:inline">হোম</span>
+              হোম
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="মেনু খুলুন"
+              className="sm:hidden min-h-[34px] min-w-[34px] p-1.5 rounded-xl border border-white/15 bg-white/[0.06] text-white inline-flex items-center justify-center cursor-pointer"
+            >
+              <Menu className="w-4 h-4" />
             </button>
           </div>
         </div>
       </header>
+
+      {/* Mobile Sidebar Drawer */}
+      <AnimatePresence>
+        {mobileMenuOpen && (
+          <div className="fixed inset-0 z-50 sm:hidden">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setMobileMenuOpen(false)}
+              className="fixed inset-0 bg-black/70 backdrop-blur-sm"
+            />
+            <motion.aside
+              initial={{ x: '100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '100%' }}
+              transition={{ type: 'spring', stiffness: 340, damping: 32 }}
+              className="fixed inset-y-0 right-0 w-72 max-w-[82vw] bg-[#0b1128] border-l border-white/15 p-5 flex flex-col justify-between shadow-2xl"
+            >
+              <div className="space-y-5">
+                <div className="flex items-center justify-between border-b border-white/10 pb-3.5">
+                  <span className="font-bangla-display text-sm font-bold text-white truncate">
+                    {state.title}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="p-2 rounded-xl bg-white/[0.06] text-white cursor-pointer shrink-0"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <nav className="flex flex-col gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      onNavigate('/dashboard');
+                    }}
+                    className="min-h-[42px] px-3.5 rounded-xl bg-white/[0.04] border border-white/10 text-sm font-semibold text-white flex items-center gap-2.5 text-left cursor-pointer"
+                  >
+                    <LayoutGrid className="w-4 h-4 text-cyan-300" />
+                    আমার ড্যাশবোর্ড
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      onNavigate('/');
+                    }}
+                    className="min-h-[42px] px-3.5 rounded-xl bg-white/[0.04] border border-white/10 text-sm font-medium text-slate-200 flex items-center gap-2.5 text-left cursor-pointer"
+                  >
+                    <ArrowLeft className="w-4 h-4 text-[#ffcf4a]" />
+                    হোম পেজ
+                  </button>
+                </nav>
+              </div>
+              <div className="text-[11px] text-[#8d97c4] border-t border-white/10 pt-3">
+                আয়োজক: {state.ownerName}
+              </div>
+            </motion.aside>
+          </div>
+        )}
+      </AnimatePresence>
 
       <section className="max-w-[1200px] w-full mx-auto px-3 sm:px-6 pt-4 sm:pt-6 space-y-3 sm:space-y-4">
         <div className="space-y-1">

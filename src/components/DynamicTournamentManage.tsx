@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -6,6 +7,7 @@ import {
   Copy,
   ExternalLink,
   Image as ImageIcon,
+  Menu,
   Pause,
   Pencil,
   Play,
@@ -17,6 +19,7 @@ import {
   Upload,
   UserPlus,
   Users,
+  X,
 } from 'lucide-react';
 import type {
   DynamicMatchDef,
@@ -1444,6 +1447,7 @@ export default function DynamicTournamentManage({
   const logoRef = useRef<HTMLInputElement>(null);
   const [modEmail, setModEmail] = useState('');
   const [modBusy, setModBusy] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const showToast = useCallback((type: 'ok' | 'err', text: string) => {
     setToast({ type, text });
@@ -1559,7 +1563,7 @@ export default function DynamicTournamentManage({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+          <div className="hidden sm:flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => {
@@ -1567,7 +1571,7 @@ export default function DynamicTournamentManage({
                 navigator.clipboard?.writeText(url).catch(() => {});
                 showToast('ok', 'পাবলিক লাইভ লিংক কপি হয়েছে');
               }}
-              className="min-h-[34px] sm:min-h-[38px] px-2.5 sm:px-3.5 rounded-xl border border-white/15 bg-white/[0.06] text-white text-[11px] sm:text-xs font-semibold inline-flex items-center gap-1 cursor-pointer hover:bg-white/10"
+              className="min-h-[38px] px-3.5 rounded-xl border border-white/15 bg-white/[0.06] text-white text-xs font-semibold inline-flex items-center gap-1 cursor-pointer hover:bg-white/10"
             >
               <Copy className="w-3.5 h-3.5 text-cyan-300" />
               লিংক কপি
@@ -1575,14 +1579,126 @@ export default function DynamicTournamentManage({
             <button
               type="button"
               onClick={() => onNavigate(`/t/${state.slug}`)}
-              className="min-h-[34px] sm:min-h-[38px] px-2.5 sm:px-3.5 rounded-xl bg-cyan-400 text-slate-950 text-[11px] sm:text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+              className="min-h-[38px] px-3.5 rounded-xl bg-cyan-400 text-slate-950 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
             >
               <ExternalLink className="w-3.5 h-3.5" />
               লাইভ ভিউ
             </button>
           </div>
+
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(true)}
+            aria-label="মেনু খুলুন"
+            className="sm:hidden min-h-[34px] min-w-[34px] p-1.5 rounded-xl border border-white/15 bg-white/[0.06] text-white inline-flex items-center justify-center cursor-pointer shrink-0"
+          >
+            <Menu className="w-4 h-4" />
+          </button>
         </div>
       </header>
+
+      {/* Mobile Sidebar Drawer */}
+      <AnimatePresence>
+        {mobileMenuOpen && (
+          <div className="fixed inset-0 z-50 sm:hidden">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setMobileMenuOpen(false)}
+              className="fixed inset-0 bg-black/70 backdrop-blur-sm"
+            />
+            <motion.aside
+              initial={{ x: '100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '100%' }}
+              transition={{ type: 'spring', stiffness: 340, damping: 32 }}
+              className="fixed inset-y-0 right-0 w-72 max-w-[82vw] bg-[#0b1128] border-l border-white/15 p-5 flex flex-col justify-between shadow-2xl"
+            >
+              <div className="space-y-5">
+                <div className="flex items-center justify-between border-b border-white/10 pb-3.5">
+                  <span className="font-bangla-display text-sm font-bold text-white truncate">
+                    {state.title}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="p-2 rounded-xl bg-white/[0.06] text-white cursor-pointer shrink-0"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <nav className="flex flex-col gap-2">
+                  {(
+                    [
+                      ['matches', 'ম্যাচ ও স্কোর', Trophy],
+                      ['teams', 'দল ও লোগো', Users],
+                      ['media', 'তথ্য ও মিডিয়া', ImageIcon],
+                    ] as const
+                  ).map(([key, label, Icon]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => {
+                        setTab(key);
+                        setMobileMenuOpen(false);
+                      }}
+                      className={`min-h-[42px] px-3.5 rounded-xl text-sm font-semibold flex items-center gap-2.5 text-left cursor-pointer ${
+                        tab === key
+                          ? 'bg-gradient-to-r from-[#7c5cff] to-[#ff4fa3] text-white'
+                          : 'bg-white/[0.04] border border-white/10 text-slate-200'
+                      }`}
+                    >
+                      <Icon className="w-4 h-4" />
+                      {label}
+                    </button>
+                  ))}
+                  <div className="h-px bg-white/10 my-1" />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const url = `${window.location.origin}/t/${state.slug}`;
+                      navigator.clipboard?.writeText(url).catch(() => {});
+                      showToast('ok', 'পাবলিক লাইভ লিংক কপি হয়েছে');
+                      setMobileMenuOpen(false);
+                    }}
+                    className="min-h-[42px] px-3.5 rounded-xl bg-white/[0.04] border border-white/10 text-sm font-medium text-white flex items-center gap-2.5 text-left cursor-pointer"
+                  >
+                    <Copy className="w-4 h-4 text-cyan-300" />
+                    পাবলিক লিংক কপি
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      onNavigate(`/t/${state.slug}`);
+                    }}
+                    className="min-h-[42px] px-3.5 rounded-xl bg-cyan-400 text-slate-950 text-sm font-semibold flex items-center gap-2.5 text-left cursor-pointer"
+                  >
+                    <ExternalLink className="w-4 h-4" />
+                    পাবলিক লাইভ ভিউ
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      onNavigate('/dashboard');
+                    }}
+                    className="min-h-[42px] px-3.5 rounded-xl bg-white/[0.04] border border-white/10 text-sm font-medium text-slate-200 flex items-center gap-2.5 text-left cursor-pointer"
+                  >
+                    <ArrowLeft className="w-4 h-4 text-[#ffcf4a]" />
+                    ড্যাশবোর্ডে ফিরুন
+                  </button>
+                </nav>
+              </div>
+              <div className="text-[11px] text-[#8d97c4] border-t border-white/10 pt-3">
+                {toBn(state.teamCount)} দলের টুর্নামেন্ট
+              </div>
+            </motion.aside>
+          </div>
+        )}
+      </AnimatePresence>
 
       {toast && (
         <div className="fixed bottom-4 right-4 z-50 rounded-xl border border-white/15 bg-[#0b1128] px-4 py-2.5 text-xs font-semibold text-white shadow-xl flex items-center gap-2">
