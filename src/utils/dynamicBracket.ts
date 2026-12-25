@@ -210,13 +210,20 @@ export function getMatchElapsedClock(
   const ss = String(secs).padStart(2, '0');
   const half = Math.max(5, Math.min(60, Math.floor(halfMinutes || 45)));
 
-  if (!rec.done && rec.period === '1H' && mins >= half) {
-    const extra = mins - half;
-    return toBn(`${String(half).padStart(2, '0')}:00+${String(extra).padStart(2, '0')}:${ss}`);
+  const period = rec.period ?? '1H';
+  if (!rec.done && period === '1H' && mins >= half) {
+    const extraMin = mins - half + 1;
+    const extraSec = totalSec - half * 60;
+    const exM = String(Math.floor(extraSec / 60)).padStart(2, '0');
+    const exS = String(extraSec % 60).padStart(2, '0');
+    return toBn(`${half}+${extraMin}' (${exM}:${exS})`);
   }
-  if (!rec.done && rec.period === '2H' && mins >= half * 2) {
-    const extra = mins - half * 2;
-    return toBn(`${String(half * 2).padStart(2, '0')}:00+${String(extra).padStart(2, '0')}:${ss}`);
+  if (!rec.done && period === '2H' && mins >= half * 2) {
+    const extraMin = mins - half * 2 + 1;
+    const extraSec = totalSec - half * 2 * 60;
+    const exM = String(Math.floor(extraSec / 60)).padStart(2, '0');
+    const exS = String(extraSec % 60).padStart(2, '0');
+    return toBn(`${half * 2}+${extraMin}' (${exM}:${exS})`);
   }
 
   const mm = String(mins).padStart(2, '0');
