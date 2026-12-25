@@ -8,7 +8,6 @@ import {
   Radio,
   Share2,
   Sparkles,
-  Trophy,
   Users,
 } from 'lucide-react';
 import type { DynamicTournamentSummary } from '../types/tournament.ts';
@@ -63,9 +62,11 @@ export default function LandingPage({
             onClick={() => onNavigate('/')}
             className="flex items-center gap-2.5 text-left cursor-pointer"
           >
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#7c5cff] to-[#ff4fa3] grid place-items-center shadow-lg shrink-0">
-              <Trophy className="w-5 h-5 text-white" />
-            </div>
+            <img
+              src="/logo.png"
+              alt="KhelaLive"
+              className="h-9 sm:h-10 w-auto object-contain rounded-lg shrink-0"
+            />
             <div>
               <div className="font-bangla-display text-base sm:text-lg font-extrabold text-white leading-tight tracking-wide">
                 KhelaLive
@@ -319,8 +320,15 @@ export default function LandingPage({
       {/* Footer */}
       <footer className="border-t border-white/10 bg-[#060a1a]/90 backdrop-blur-md">
         <div className="max-w-[1160px] mx-auto px-4 sm:px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#8d97c4]">
-          <div className="font-bangla-display text-base font-extrabold text-white">
-            KhelaLive
+          <div className="flex items-center gap-2.5">
+            <img
+              src="/logo.png"
+              alt="KhelaLive"
+              className="h-8 w-auto object-contain rounded-md"
+            />
+            <span className="font-bangla-display text-base font-extrabold text-white">
+              KhelaLive
+            </span>
           </div>
           <div>© ২০২৬ KhelaLive · ডায়নামিক টুর্নামেন্ট ও লাইভ স্কোর প্ল্যাটফর্ম</div>
         </div>

@@ -9,7 +9,6 @@ import {
   Plus,
   Settings,
   Trash2,
-  Trophy,
   UserPlus,
   Users,
 } from 'lucide-react';
@@ -250,6 +249,11 @@ export default function UserPortal({
       <div className="min-h-screen flex items-center justify-center px-4 py-10">
         <div className="w-full max-w-md rounded-3xl border border-white/15 bg-[#0b1128]/95 p-6 sm:p-8 shadow-2xl space-y-6">
           <div className="flex items-center justify-between">
+            <img
+              src="/logo.png"
+              alt="KhelaLive"
+              className="h-8 w-auto object-contain rounded-md shrink-0"
+            />
             <button
               type="button"
               onClick={() => onNavigate('/')}
@@ -258,7 +262,11 @@ export default function UserPortal({
               <ArrowLeft className="w-4 h-4" />
               মূল পেজে ফিরুন
             </button>
-            <Trophy className="w-5 h-5 text-[#ffcf4a]" />
+            <img
+              src="/logo.png"
+              alt="KhelaLive"
+              className="h-9 w-auto object-contain rounded-lg"
+            />
           </div>
 
           <div>
@@ -371,6 +379,11 @@ export default function UserPortal({
       <header className="sticky top-0 z-30 bg-[#060a1a]/90 backdrop-blur-md border-b border-white/10">
         <div className="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
+            <img
+              src="/logo.png"
+              alt="KhelaLive"
+              className="h-8 w-auto object-contain rounded-md shrink-0"
+            />
             <button
               type="button"
               onClick={() => onNavigate('/')}

@@ -551,7 +551,11 @@ export default function DynamicTournamentView({
                 />
               </div>
             ) : (
-              <Trophy className="w-6 h-6 text-[#ffcf4a] shrink-0" />
+              <img
+                src="/logo.png"
+                alt="KhelaLive"
+                className="h-9 w-auto object-contain rounded-lg shrink-0"
+              />
             )}
             <span className="font-bangla-display text-sm sm:text-base font-bold text-white truncate">
               {state.title}
