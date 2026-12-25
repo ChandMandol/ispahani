@@ -594,10 +594,10 @@ export default function DynamicTournamentView({
   return (
     <div className="min-h-screen flex flex-col">
       <header className="sticky top-0 z-40 w-full bg-[#060a1a]/88 backdrop-blur-md border-b border-white/10">
-        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
+        <div className="max-w-[1200px] mx-auto px-3 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
             {state.logoDataUrl ? (
-              <div className="h-9 px-2 py-1 rounded-lg bg-white border border-white/20 shrink-0 flex items-center">
+              <div className="h-8 sm:h-9 px-1.5 sm:px-2 py-1 rounded-lg bg-white border border-white/20 shrink-0 flex items-center">
                 <img
                   src={state.logoDataUrl}
                   alt={state.title}
@@ -608,15 +608,15 @@ export default function DynamicTournamentView({
               <img
                 src="/logo.png"
                 alt="KhelaLive"
-                className="h-9 w-auto object-contain rounded-lg shrink-0"
+                className="h-8 sm:h-9 w-auto object-contain rounded-lg shrink-0"
               />
             )}
-            <span className="font-bangla-display text-sm sm:text-base font-bold text-white truncate">
+            <span className="font-bangla-display text-xs sm:text-base font-bold text-white truncate">
               {state.title}
             </span>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={() => {
@@ -631,7 +631,7 @@ export default function DynamicTournamentView({
                 });
               }}
               title={soundMuted ? 'সাউন্ড চালু করুন' : 'সাউন্ড মিউট করুন'}
-              className="min-h-[36px] px-2.5 rounded-xl border border-white/15 bg-white/[0.06] text-xs font-medium text-white hover:bg-white/10 cursor-pointer inline-flex items-center gap-1"
+              className="min-h-[32px] sm:min-h-[36px] px-2 sm:px-2.5 rounded-xl border border-white/15 bg-white/[0.06] text-[11px] sm:text-xs font-medium text-white hover:bg-white/10 cursor-pointer inline-flex items-center gap-1"
             >
               {soundMuted ? (
                 <VolumeX className="w-3.5 h-3.5 text-rose-300" />
@@ -643,26 +643,26 @@ export default function DynamicTournamentView({
             <button
               type="button"
               onClick={() => onNavigate('/dashboard')}
-              className="min-h-[36px] px-3 rounded-xl border border-white/15 bg-white/[0.06] text-xs font-medium text-white hover:bg-white/10 cursor-pointer"
+              className="min-h-[32px] sm:min-h-[36px] px-2.5 sm:px-3 rounded-xl border border-white/15 bg-white/[0.06] text-[11px] sm:text-xs font-medium text-white hover:bg-white/10 cursor-pointer"
             >
               ড্যাশবোর্ড
             </button>
             <button
               type="button"
               onClick={() => onNavigate('/')}
-              className="min-h-[36px] px-3 rounded-xl border border-white/15 bg-white/[0.06] text-xs font-medium text-[#8d97c4] hover:text-white inline-flex items-center gap-1 cursor-pointer"
+              className="min-h-[32px] sm:min-h-[36px] px-2 sm:px-3 rounded-xl border border-white/15 bg-white/[0.06] text-[11px] sm:text-xs font-medium text-[#8d97c4] hover:text-white inline-flex items-center gap-1 cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              হোম
+              <span className="hidden xs:inline sm:inline">হোম</span>
             </button>
           </div>
         </div>
       </header>
 
-      <section className="max-w-[1200px] w-full mx-auto px-4 sm:px-6 pt-6 space-y-4">
+      <section className="max-w-[1200px] w-full mx-auto px-3 sm:px-6 pt-4 sm:pt-6 space-y-3 sm:space-y-4">
         <div className="space-y-1">
           <div className="text-xs sm:text-sm font-medium text-[#ffcf4a]">{state.subtitle}</div>
-          <h1 className="font-bangla-display text-2xl sm:text-4xl font-extrabold text-white">
+          <h1 className="font-bangla-display text-xl sm:text-4xl font-extrabold text-white">
             {state.title}
           </h1>
           <p className="text-xs sm:text-sm text-slate-300">

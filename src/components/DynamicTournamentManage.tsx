@@ -271,27 +271,27 @@ function DynamicMatchAdminCard({
   };
 
   return (
-    <div className="rounded-2xl bg-[#0e142d]/90 border border-white/10 p-4 sm:p-5 space-y-4">
-      <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-3 text-sm">
-        <div className="flex items-center gap-2">
+    <div className="rounded-2xl bg-[#0e142d]/90 border border-white/10 p-3 sm:p-5 space-y-3 sm:space-y-4 overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2.5 text-xs sm:text-sm">
+        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
           <span className="font-bangla-display font-bold text-[#ffcf4a] tabular-nums">
             ম্যাচ {toBn(def.matchNo)}
           </span>
           <span className="text-white/30">·</span>
-          <span className="text-[#8d97c4]">{def.roundLabel}</span>
+          <span className="text-[#8d97c4] truncate">{def.roundLabel}</span>
         </div>
-        <div className="flex items-center gap-2 text-xs font-semibold">
+        <div className="flex flex-wrap items-center gap-1.5 text-[11px] sm:text-xs font-semibold">
           <button
             type="button"
             onClick={() => setEditingInfo((v) => !v)}
-            className="px-2.5 py-1 rounded-lg border border-white/15 bg-white/[0.05] text-[#8d97c4] hover:text-white cursor-pointer"
+            className="px-2 sm:px-2.5 py-1 rounded-lg border border-white/15 bg-white/[0.05] text-[#8d97c4] hover:text-white cursor-pointer"
           >
             {editingInfo ? 'বন্ধ' : 'সময় ও ভেন্যু'}
           </button>
           <button
             type="button"
             onClick={() => setEditingMatchup((v) => !v)}
-            className="px-2.5 py-1 rounded-lg border border-white/15 bg-white/[0.05] text-[#8d97c4] hover:text-white cursor-pointer"
+            className="px-2 sm:px-2.5 py-1 rounded-lg border border-white/15 bg-white/[0.05] text-[#8d97c4] hover:text-white cursor-pointer"
           >
             {editingMatchup ? 'বন্ধ' : 'দল বদলান'}
           </button>
@@ -703,11 +703,11 @@ function DynamicMatchAdminCard({
           </div>
 
           {/* Primary Match Actions */}
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={() => setShowEvents((v) => !v)}
-              className="min-h-[42px] px-3.5 py-2 rounded-xl text-xs font-semibold border border-amber-400/35 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25 cursor-pointer"
+              className="min-h-[36px] sm:min-h-[42px] px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl text-[11px] sm:text-xs font-semibold border border-amber-400/35 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25 cursor-pointer"
             >
               {showEvents ? 'ইভেন্ট বন্ধ' : 'গোল / কার্ড / সাব'}
             </button>
@@ -715,7 +715,7 @@ function DynamicMatchAdminCard({
               type="button"
               disabled={busy || !validNums}
               onClick={() => handleAction('live')}
-              className="min-h-[42px] flex-1 sm:flex-none px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-gradient-to-r from-[#7c5cff] to-[#ff4fa3] text-white disabled:opacity-40 cursor-pointer"
+              className="min-h-[36px] sm:min-h-[42px] flex-1 sm:flex-none px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl text-[11px] sm:text-sm font-semibold bg-gradient-to-r from-[#7c5cff] to-[#ff4fa3] text-white disabled:opacity-40 cursor-pointer"
             >
               লাইভ স্কোর সেভ
             </button>
@@ -723,7 +723,7 @@ function DynamicMatchAdminCard({
               type="button"
               disabled={busy || !canFinalize}
               onClick={() => handleAction('final')}
-              className="min-h-[42px] flex-1 sm:flex-none px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-[#b6ff3b] text-[#0a1200] disabled:opacity-40 cursor-pointer"
+              className="min-h-[36px] sm:min-h-[42px] flex-1 sm:flex-none px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl text-[11px] sm:text-sm font-semibold bg-[#b6ff3b] text-[#0a1200] disabled:opacity-40 cursor-pointer"
             >
               ফাইনাল করুন
             </button>
@@ -732,7 +732,7 @@ function DynamicMatchAdminCard({
                 type="button"
                 disabled={busy}
                 onClick={() => handleAction('reopen')}
-                className="min-h-[42px] px-3 py-2 rounded-xl text-xs font-medium border border-white/15 bg-white/[0.06] text-white cursor-pointer"
+                className="min-h-[36px] sm:min-h-[42px] px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl text-[11px] sm:text-xs font-medium border border-white/15 bg-white/[0.06] text-white cursor-pointer"
               >
                 আবার খুলুন
               </button>
@@ -742,7 +742,7 @@ function DynamicMatchAdminCard({
                 type="button"
                 disabled={busy}
                 onClick={() => handleAction('reset')}
-                className="min-h-[42px] px-3 py-2 rounded-xl text-xs text-rose-300 border border-rose-400/20 hover:bg-rose-500/10 cursor-pointer inline-flex items-center gap-1"
+                className="min-h-[36px] sm:min-h-[42px] px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl text-[11px] sm:text-xs text-rose-300 border border-rose-400/20 hover:bg-rose-500/10 cursor-pointer inline-flex items-center gap-1"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 রিসেট
@@ -1027,7 +1027,7 @@ function DynamicMatchAdminCard({
                         setBusy(false);
                       }
                     }}
-                    className="flex-1 min-w-[180px] min-h-[36px] rounded-lg bg-[#0a0f25] border border-white/15 px-2.5 text-xs text-white"
+                    className="w-full sm:w-auto sm:flex-1 min-w-0 min-h-[36px] rounded-lg bg-[#0a0f25] border border-white/15 px-2.5 text-xs text-white"
                   >
                     <option value="">নির্বাচন করা হয়নি</option>
                     {[teamA, teamB].map((t) =>
@@ -1219,7 +1219,7 @@ function DynamicTeamCard({
                   maxLength={60}
                   onChange={(e) => setPlayerName(e.target.value)}
                   placeholder="খেলোয়াড়ের নাম"
-                  className="flex-1 min-w-[140px] min-h-[38px] rounded-xl bg-white/[0.06] border border-white/15 px-3 text-xs text-white"
+                  className="w-full sm:flex-1 min-w-0 min-h-[38px] rounded-xl bg-white/[0.06] border border-white/15 px-3 text-xs text-white"
                 />
                 <input
                   type="number"
@@ -1296,7 +1296,7 @@ function DynamicTeamCard({
                             value={editPlayerName}
                             maxLength={60}
                             onChange={(e) => setEditPlayerName(e.target.value)}
-                            className="flex-1 min-w-[110px] min-h-[34px] rounded-lg bg-[#0a0f25] border border-white/15 px-2 text-xs text-white"
+                            className="w-full sm:flex-1 min-w-0 min-h-[34px] rounded-lg bg-[#0a0f25] border border-white/15 px-2 text-xs text-white"
                           />
                           <input
                             type="number"
@@ -1537,25 +1537,25 @@ export default function DynamicTournamentManage({
   return (
     <div className="min-h-screen pb-16">
       <header className="sticky top-0 z-30 bg-[#060a1a]/90 backdrop-blur-md border-b border-white/10">
-        <div className="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
+        <div className="max-w-6xl mx-auto px-3 sm:px-4 py-2.5 sm:py-3 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
             <button
               type="button"
               onClick={() => onNavigate('/dashboard')}
-              className="min-h-[38px] px-3 rounded-xl border border-white/15 bg-white/[0.05] text-xs font-medium text-white inline-flex items-center gap-1.5 cursor-pointer"
+              className="min-h-[34px] sm:min-h-[38px] px-2.5 sm:px-3 rounded-xl border border-white/15 bg-white/[0.05] text-[11px] sm:text-xs font-medium text-white inline-flex items-center gap-1 cursor-pointer shrink-0"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               ড্যাশবোর্ড
             </button>
             <div className="min-w-0">
-              <div className="font-bangla-display text-sm sm:text-base font-bold text-white truncate">
+              <div className="font-bangla-display text-xs sm:text-base font-bold text-white truncate">
                 {state.title}
               </div>
-              <div className="text-[11px] text-[#8d97c4]">{toBn(state.teamCount)} দল</div>
+              <div className="text-[10px] sm:text-[11px] text-[#8d97c4]">{toBn(state.teamCount)} দল</div>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={() => {
@@ -1563,18 +1563,18 @@ export default function DynamicTournamentManage({
                 navigator.clipboard?.writeText(url).catch(() => {});
                 showToast('ok', 'পাবলিক লাইভ লিংক কপি হয়েছে');
               }}
-              className="min-h-[38px] px-3.5 rounded-xl border border-white/15 bg-white/[0.06] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer hover:bg-white/10"
+              className="min-h-[34px] sm:min-h-[38px] px-2.5 sm:px-3.5 rounded-xl border border-white/15 bg-white/[0.06] text-white text-[11px] sm:text-xs font-semibold inline-flex items-center gap-1 cursor-pointer hover:bg-white/10"
             >
               <Copy className="w-3.5 h-3.5 text-cyan-300" />
-              লিংক কপি করুন
+              লিংক কপি
             </button>
             <button
               type="button"
               onClick={() => onNavigate(`/t/${state.slug}`)}
-              className="min-h-[38px] px-3.5 rounded-xl bg-cyan-400 text-slate-950 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              className="min-h-[34px] sm:min-h-[38px] px-2.5 sm:px-3.5 rounded-xl bg-cyan-400 text-slate-950 text-[11px] sm:text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
             >
               <ExternalLink className="w-3.5 h-3.5" />
-              পাবলিক লাইভ ভিউ
+              লাইভ ভিউ
             </button>
           </div>
         </div>
@@ -1589,8 +1589,8 @@ export default function DynamicTournamentManage({
         </div>
       )}
 
-      <main className="max-w-6xl mx-auto px-4 pt-6 space-y-6">
-        <div className="flex flex-wrap gap-2">
+      <main className="max-w-6xl mx-auto px-3 sm:px-4 pt-4 sm:pt-6 space-y-4 sm:space-y-6">
+        <div className="grid grid-cols-3 sm:flex sm:flex-wrap gap-1.5 sm:gap-2">
           {(
             [
               ['matches', 'ম্যাচ ও স্কোর', Trophy],
@@ -1602,14 +1602,14 @@ export default function DynamicTournamentManage({
               key={key}
               type="button"
               onClick={() => setTab(key)}
-              className={`min-h-[42px] px-4 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center gap-2 cursor-pointer ${
+              className={`min-h-[38px] sm:min-h-[42px] px-2 sm:px-4 rounded-xl text-[11px] sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer text-center ${
                 tab === key
                   ? 'bg-gradient-to-r from-[#7c5cff] to-[#ff4fa3] text-white'
                   : 'bg-white/[0.06] text-[#8d97c4] hover:text-white border border-white/10'
               }`}
             >
-              <Icon className="w-4 h-4" />
-              {label}
+              <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+              <span className="truncate">{label}</span>
             </button>
           ))}
         </div>
@@ -2176,7 +2176,7 @@ export default function DynamicTournamentManage({
                   value={modEmail}
                   onChange={(e) => setModEmail(e.target.value)}
                   placeholder="রেজিস্টার্ড ইউজারের ইমেইল লিখুন"
-                  className="flex-1 min-w-[220px] min-h-[40px] rounded-xl bg-white/[0.06] border border-white/15 px-3 text-sm text-white focus:outline-none focus:border-cyan-400"
+                  className="w-full sm:flex-1 min-w-0 min-h-[40px] rounded-xl bg-white/[0.06] border border-white/15 px-3 text-sm text-white focus:outline-none focus:border-cyan-400"
                 />
                 <button
                   type="submit"
