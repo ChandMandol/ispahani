@@ -14,9 +14,11 @@ import {
   deleteDynamicMatch,
   deleteDynamicTournament,
   getDynamicTournamentBySlug,
+  getGoogleClientId,
   getSuperAdminOverview,
   listTournaments,
   loginUser,
+  loginWithGoogle,
   registerUser,
   removeDynamicMatchEvent,
   removeDynamicTeamPlayer,
@@ -460,7 +462,27 @@ export function createApiApp(): express.Express {
   // ---- User Accounts & Dynamic Multi-Tournament API ----
   app.get('/api/auth/me', (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    res.json({ user: getRequestUser(req) });
+    res.json({ user: getRequestUser(req), googleClientId: getGoogleClientId() || null });
+  });
+
+  app.post('/api/auth/google', async (req, res) => {
+    const ip = req.ip || 'unknown';
+    if (!checkRateLimit(ip)) {
+      res.status(429).json({ error: 'অতিরিক্ত চেষ্টা করা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।' });
+      return;
+    }
+    try {
+      const credential = typeof req.body?.credential === 'string' ? req.body.credential : '';
+      const result = await loginWithGoogle(credential);
+      if (!result.ok) {
+        res.status(400).json({ error: result.error });
+        return;
+      }
+      res.json({ user: result.user, token: result.token });
+    } catch (err) {
+      console.error('Google login error:', err);
+      res.status(500).json({ error: 'Google লগইন সম্পন্ন করা যায়নি।' });
+    }
   });
 
   app.put('/api/auth/profile', async (req, res) => {

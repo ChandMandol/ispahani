@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Check,
@@ -60,6 +60,12 @@ export default function UserPortal({
   const [password, setPassword] = useState('');
   const [authError, setAuthError] = useState<string | null>(null);
   const [authBusy, setAuthBusy] = useState(false);
+  const [googleClientId, setGoogleClientId] = useState<string>(
+    () =>
+      (import.meta as unknown as { env?: Record<string, string | undefined> }).env
+        ?.VITE_GOOGLE_CLIENT_ID || ''
+  );
+  const googleBtnRef = useRef<HTMLDivElement>(null);
 
   // Dashboard
   const [myTournaments, setMyTournaments] = useState<DynamicTournamentSummary[]>([]);
@@ -95,19 +101,21 @@ export default function UserPortal({
   const verifySession = useCallback(async (tok: string | null) => {
     setCheckingAuth(true);
     try {
-      if (!tok) {
-        setUser(null);
-        return;
-      }
       const res = await fetch('/api/auth/me', {
-        headers: { Authorization: `Bearer ${tok}` },
+        headers: tok ? { Authorization: `Bearer ${tok}` } : {},
         cache: 'no-store',
       });
-      const data = (await res.json()) as { user?: UserProfile | null };
-      if (data.user) {
+      const data = (await res.json()) as {
+        user?: UserProfile | null;
+        googleClientId?: string | null;
+      };
+      if (data.googleClientId) {
+        setGoogleClientId(data.googleClientId);
+      }
+      if (tok && data.user) {
         setUser(data.user);
       } else {
-        setStoredUserToken(null);
+        if (tok) setStoredUserToken(null);
         setToken(null);
         setUser(null);
       }
@@ -117,6 +125,92 @@ export default function UserPortal({
       setCheckingAuth(false);
     }
   }, []);
+
+  const handleGoogleCredential = useCallback(
+    async (credential: string) => {
+      setAuthBusy(true);
+      setAuthError(null);
+      try {
+        const res = await fetch('/api/auth/google', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ credential }),
+        });
+        const data = (await res.json().catch(() => ({}))) as {
+          user?: UserProfile;
+          token?: string;
+          error?: string;
+        };
+        if (!res.ok || !data.token || !data.user) {
+          setAuthError(data.error || 'Google লগইন সম্পন্ন হয়নি।');
+          return;
+        }
+        setStoredUserToken(data.token);
+        setToken(data.token);
+        setUser(data.user);
+        onNavigate('/dashboard');
+      } catch {
+        setAuthError('সার্ভারের সাথে সংযোগ করা যায়নি।');
+      } finally {
+        setAuthBusy(false);
+      }
+    },
+    [onNavigate]
+  );
+
+  useEffect(() => {
+    if (checkingAuth || user || !googleClientId) return;
+    const renderBtn = () => {
+      const g = (
+        window as unknown as {
+          google?: {
+            accounts?: {
+              id?: {
+                initialize: (cfg: {
+                  client_id: string;
+                  callback: (res: { credential?: string }) => void;
+                }) => void;
+                renderButton: (
+                  el: HTMLElement,
+                  opts: { theme?: string; size?: string; width?: number; text?: string }
+                ) => void;
+              };
+            };
+          };
+        }
+      ).google;
+      if (!g?.accounts?.id || !googleBtnRef.current) return;
+      g.accounts.id.initialize({
+        client_id: googleClientId,
+        callback: (res) => {
+          if (res.credential) {
+            void handleGoogleCredential(res.credential);
+          }
+        },
+      });
+      googleBtnRef.current.innerHTML = '';
+      g.accounts.id.renderButton(googleBtnRef.current, {
+        theme: 'filled_black',
+        size: 'large',
+        width: 360,
+        text: 'continue_with',
+      });
+    };
+
+    const existing = document.querySelector<HTMLScriptElement>(
+      'script[src="https://accounts.google.com/gsi/client"]'
+    );
+    if (existing) {
+      renderBtn();
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.async = true;
+    script.defer = true;
+    script.onload = renderBtn;
+    document.head.appendChild(script);
+  }, [checkingAuth, user, googleClientId, handleGoogleCredential]);
 
   const loadMyTournaments = useCallback(async (tok: string) => {
     setLoadingList(true);
@@ -385,6 +479,17 @@ export default function UserPortal({
                   : 'অ্যাকাউন্ট তৈরি করুন'}
             </button>
           </form>
+
+          {googleClientId && (
+            <div className="space-y-3 pt-1">
+              <div className="flex items-center gap-3">
+                <div className="h-px flex-1 bg-white/10" />
+                <span className="text-[11px] text-[#8d97c4]">অথবা</span>
+                <div className="h-px flex-1 bg-white/10" />
+              </div>
+              <div ref={googleBtnRef} className="flex justify-center min-h-[44px]" />
+            </div>
+          )}
         </div>
       </div>
     );

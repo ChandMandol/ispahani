@@ -1209,6 +1209,81 @@ export async function adminDeleteTournament(
   return { ok: true };
 }
 
+export function getGoogleClientId(): string {
+  return (process.env.GOOGLE_CLIENT_ID || process.env.VITE_GOOGLE_CLIENT_ID || '').trim();
+}
+
+export async function loginWithGoogle(
+  credential: string
+): Promise<{ ok: true; user: UserProfile; token: string } | { ok: false; error: string }> {
+  if (!isDatabaseConfigured()) {
+    return { ok: false, error: 'DATABASE_URL কনফিগার করা নেই।' };
+  }
+  const clientId = getGoogleClientId();
+  if (!clientId) {
+    return { ok: false, error: 'Google লগইন কনফিগার করা নেই।' };
+  }
+  const idToken = credential.trim();
+  if (!idToken) {
+    return { ok: false, error: 'অবৈধ Google টোকেন।' };
+  }
+
+  let info: {
+    aud?: string;
+    email?: string;
+    email_verified?: string | boolean;
+    name?: string;
+    exp?: string;
+  };
+  try {
+    const resp = await fetch(
+      `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`
+    );
+    if (!resp.ok) {
+      return { ok: false, error: 'Google টোকেন যাচাই করা যায়নি।' };
+    }
+    info = (await resp.json()) as typeof info;
+  } catch {
+    return { ok: false, error: 'Google সার্ভারে সংযোগ করা যায়নি।' };
+  }
+
+  if (info.aud !== clientId) {
+    return { ok: false, error: 'Google Client ID মিলছে না।' };
+  }
+  const verified = info.email_verified === true || info.email_verified === 'true';
+  const email = typeof info.email === 'string' ? info.email.trim().toLowerCase() : '';
+  if (!verified || !email) {
+    return { ok: false, error: 'ভেরিফায়েড Google ইমেইল পাওয়া যায়নি।' };
+  }
+
+  await ensureDbSchema();
+  const db = getDbPool();
+  const existing = await db.query<{ id: string; name: string; email: string }>(
+    'SELECT id, name, email FROM users WHERE email = $1',
+    [email]
+  );
+
+  let user: UserProfile;
+  if (existing.rows[0]) {
+    user = existing.rows[0];
+  } else {
+    const rawName = typeof info.name === 'string' ? info.name.trim() : '';
+    const name = (rawName || email.split('@')[0] || 'User').slice(0, 60);
+    user = {
+      id: crypto.randomUUID(),
+      name,
+      email,
+    };
+    const randomPass = hashPassword(crypto.randomBytes(24).toString('hex'));
+    await db.query(
+      'INSERT INTO users (id, name, email, password_hash) VALUES ($1, $2, $3, $4)',
+      [user.id, user.name, user.email, randomPass]
+    );
+  }
+
+  return { ok: true, user, token: issueUserToken(user) };
+}
+
 export async function updateUserProfile(
   userId: string,
   name: string
