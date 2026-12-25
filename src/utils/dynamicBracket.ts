@@ -319,3 +319,126 @@ export function getTournamentTopScorers(state: DynamicTournamentState): Array<{
   }
   return Array.from(counts.values()).sort((a, b) => b.goals - a.goals);
 }
+
+export interface PlayerMatchHistoryItem {
+  matchNo: number;
+  roundLabel: string;
+  opponentName: string;
+  scoreText: string;
+  statusLabel: string;
+  minutesPlayed: number;
+  goalMinutes: number[];
+  yellowMinutes: number[];
+  redMinutes: number[];
+}
+
+export interface PlayerTournamentHistory {
+  player: PlayerInfo;
+  team: TeamInfo;
+  matchesPlayed: number;
+  totalMinutes: number;
+  totalGoals: number;
+  totalYellow: number;
+  totalRed: number;
+  matchHistory: PlayerMatchHistoryItem[];
+}
+
+export function getPlayerTournamentHistory(
+  state: DynamicTournamentState,
+  teamId: string,
+  playerId: string,
+  nowMs: number = Date.now()
+): PlayerTournamentHistory | null {
+  const team = state.teams[teamId];
+  const player = team?.players?.find((p) => p.id === playerId);
+  if (!team || !player) return null;
+
+  const halfMin = state.halfMinutes ?? 45;
+  let matchesPlayed = 0;
+  let totalMinutes = 0;
+  let totalGoals = 0;
+  let totalYellow = 0;
+  let totalRed = 0;
+  const matchHistory: PlayerMatchHistoryItem[] = [];
+
+  for (const def of state.bracket) {
+    const [teamAId, teamBId] = resolveDynamicMatchTeams(def.matchNo, state.bracket, state.matches);
+    if (teamAId !== teamId && teamBId !== teamId) continue;
+
+    const rec = state.matches[def.matchNo];
+    if (!rec) continue;
+
+    const isTeamA = teamAId === teamId;
+    const oppId = isTeamA ? teamBId : teamAId;
+    const opponentName = (oppId && state.teams[oppId]?.name) || 'প্রতিপক্ষ';
+    const scoreText =
+      isValidScore(rec.sa) && isValidScore(rec.sb)
+        ? `${toBn(rec.sa)} - ${toBn(rec.sb)}`
+        : 'বনাম';
+
+    const elapsedMin =
+      rec.done && typeof rec.endedMinute === 'number'
+        ? rec.endedMinute
+        : rec.startedAt || (rec.elapsedSeconds ?? 0) > 0
+          ? Math.max(1, Math.floor(getMatchElapsedSeconds(rec, nowMs) / 60) + 1)
+          : 0;
+    const effectiveMin = Math.min(halfMin * 2 + 30, elapsedMin);
+
+    const lineupIds = isTeamA ? rec.lineupA : rec.lineupB;
+    const stats = getTeamMatchPlayerStats(team, lineupIds, rec.events, effectiveMin);
+    const st = stats.find((s) => s.player.id === playerId);
+    if (!st) continue;
+
+    const teamEvents = (rec.events ?? []).filter(
+      (e) => e.teamId === teamId && e.playerId === playerId
+    );
+    const goalMinutes = teamEvents.filter((e) => e.type === 'goal').map((e) => e.minute);
+    const yellowMinutes = teamEvents.filter((e) => e.type === 'yellow').map((e) => e.minute);
+    const redMinutes = teamEvents.filter((e) => e.type === 'red').map((e) => e.minute);
+
+    const playedInMatch =
+      st.status === 'playing' || st.status === 'subbed_out' || st.status === 'red';
+    if (playedInMatch && (rec.startedAt || (rec.elapsedSeconds ?? 0) > 0 || rec.done)) {
+      matchesPlayed += 1;
+    }
+
+    totalMinutes += st.minutesPlayed;
+    totalGoals += goalMinutes.length;
+    totalYellow += yellowMinutes.length;
+    totalRed += redMinutes.length;
+
+    const statusLabel =
+      st.status === 'playing'
+        ? st.subInMinute !== undefined
+          ? `সাব ইন (${toBn(st.subInMinute)}')`
+          : 'শুরুর একাদশ'
+        : st.status === 'subbed_out'
+          ? `সাব আউট (${toBn(st.subOutMinute ?? 0)}')`
+          : st.status === 'red'
+            ? 'লাল কার্ড'
+            : 'বেঞ্চ';
+
+    matchHistory.push({
+      matchNo: def.matchNo,
+      roundLabel: def.roundLabel,
+      opponentName,
+      scoreText,
+      statusLabel,
+      minutesPlayed: st.minutesPlayed,
+      goalMinutes,
+      yellowMinutes,
+      redMinutes,
+    });
+  }
+
+  return {
+    player,
+    team,
+    matchesPlayed,
+    totalMinutes,
+    totalGoals,
+    totalYellow,
+    totalRed,
+    matchHistory,
+  };
+}

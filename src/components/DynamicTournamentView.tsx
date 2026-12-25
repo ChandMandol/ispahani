@@ -13,6 +13,7 @@ import {
   getDynamicWinnerTeamId,
   getMatchElapsedClock,
   getMatchElapsedMinutes,
+  getPlayerTournamentHistory,
   getTeamMatchPlayerStats,
   getTournamentTopScorers,
   resolveDynamicMatchTeams,
@@ -93,15 +94,21 @@ function formatMatchTime(raw?: string): string {
 function PitchPlayerNode({
   stat,
   hue,
+  onClick,
 }: {
   stat: ComputedPlayerMatchStat;
   hue: number;
+  onClick: () => void;
 }) {
   return (
-    <div className="flex flex-col items-center gap-0.5 w-14 sm:w-16 select-none">
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex flex-col items-center gap-0.5 w-14 sm:w-16 select-none cursor-pointer group"
+    >
       <div className="relative">
         <div
-          className="w-9 h-9 sm:w-10 sm:h-10 rounded-full grid place-items-center text-xs sm:text-sm font-extrabold text-white border-2 border-white/85 shadow-lg"
+          className="w-9 h-9 sm:w-10 sm:h-10 rounded-full grid place-items-center text-xs sm:text-sm font-extrabold text-white border-2 border-white/85 shadow-lg group-hover:scale-110 transition-transform"
           style={{
             background: `linear-gradient(135deg, hsl(${hue} 80% 52%), hsl(${hue + 35} 75% 36%))`,
           }}
@@ -134,7 +141,7 @@ function PitchPlayerNode({
       <span className="text-[9px] font-bold text-[#ffcf4a] bg-black/45 px-1 rounded leading-tight">
         {stat.player.position ?? 'CM'}
       </span>
-    </div>
+    </button>
   );
 }
 
@@ -299,6 +306,9 @@ export default function DynamicTournamentView({
   const [viewMode, setViewMode] = useState<'bracket' | 'cards'>('bracket');
   const [selectedRound, setSelectedRound] = useState<number | 'all'>('all');
   const [selectedMatchNo, setSelectedMatchNo] = useState<number | null>(null);
+  const [selectedPlayer, setSelectedPlayer] = useState<{ teamId: string; playerId: string } | null>(
+    null
+  );
   const [modalTab, setModalTab] = useState<'pitch' | 'timeline'>('pitch');
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const prevMatchesRef = useRef<Record<number, MatchRecord> | null>(null);
@@ -857,9 +867,13 @@ export default function DynamicTournamentView({
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
                 {scorers.slice(0, 9).map((item, idx) => (
-                  <div
+                  <button
+                    type="button"
                     key={`${item.team.id}:${item.player.id}`}
-                    className="flex items-center justify-between gap-2 rounded-xl bg-white/[0.04] border border-white/10 px-3 py-2 text-xs"
+                    onClick={() =>
+                      setSelectedPlayer({ teamId: item.team.id, playerId: item.player.id })
+                    }
+                    className="flex items-center justify-between gap-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 px-3 py-2 text-xs text-left cursor-pointer transition-colors"
                   >
                     <div className="min-w-0">
                       <div className="font-semibold text-white truncate">
@@ -870,7 +884,7 @@ export default function DynamicTournamentView({
                     <span className="shrink-0 px-2.5 py-1 rounded-lg bg-[#ffcf4a]/15 text-[#ffcf4a] font-bold tabular-nums">
                       {toBn(item.goals)} গোল
                     </span>
-                  </div>
+                  </button>
                 ))}
               </div>
             </div>
@@ -1050,6 +1064,10 @@ export default function DynamicTournamentView({
                                     key={st.player.id}
                                     stat={st}
                                     hue={teamA?.hue ?? 200}
+                                    onClick={() =>
+                                      teamA &&
+                                      setSelectedPlayer({ teamId: teamA.id, playerId: st.player.id })
+                                    }
                                   />
                                 ))}
                               </div>
@@ -1084,6 +1102,10 @@ export default function DynamicTournamentView({
                                     key={st.player.id}
                                     stat={st}
                                     hue={teamB?.hue ?? 340}
+                                    onClick={() =>
+                                      teamB &&
+                                      setSelectedPlayer({ teamId: teamB.id, playerId: st.player.id })
+                                    }
                                   />
                                 ))}
                               </div>
@@ -1126,9 +1148,17 @@ export default function DynamicTournamentView({
                                   <div className="text-[11px] text-[#8d97c4]">কেউ নেই</div>
                                 ) : (
                                   list.map((st) => (
-                                    <div
+                                    <button
+                                      type="button"
                                       key={st.player.id}
-                                      className="flex items-center justify-between gap-2 text-xs bg-white/[0.04] rounded-lg px-2.5 py-1.5"
+                                      onClick={() =>
+                                        team &&
+                                        setSelectedPlayer({
+                                          teamId: team.id,
+                                          playerId: st.player.id,
+                                        })
+                                      }
+                                      className="w-full flex items-center justify-between gap-2 text-xs bg-white/[0.04] hover:bg-white/[0.09] rounded-lg px-2.5 py-1.5 text-left cursor-pointer transition-colors"
                                     >
                                       <span className="truncate text-slate-200">
                                         <b className="text-cyan-300 mr-1">
@@ -1136,7 +1166,7 @@ export default function DynamicTournamentView({
                                         </b>
                                         {st.player.name}
                                         <span className="ml-1.5 text-[10px] text-[#8d97c4]">
-                                          ({st.player.position ?? 'MID'})
+                                          ({st.player.position ?? 'CM'})
                                         </span>
                                       </span>
                                       <span className="shrink-0 text-[10px] font-semibold">
@@ -1150,7 +1180,7 @@ export default function DynamicTournamentView({
                                           <span className="text-[#8d97c4]">বেঞ্চ</span>
                                         )}
                                       </span>
-                                    </div>
+                                    </button>
                                   ))
                                 )}
                               </div>
@@ -1219,9 +1249,14 @@ export default function DynamicTournamentView({
                         ) : (
                           <div className="space-y-1.5 max-h-60 overflow-y-auto pr-1">
                             {stats.map((st) => (
-                              <div
+                              <button
+                                type="button"
                                 key={st.player.id}
-                                className="flex items-center justify-between gap-2 rounded-lg bg-white/[0.04] px-2.5 py-1.5 text-xs"
+                                onClick={() =>
+                                  team &&
+                                  setSelectedPlayer({ teamId: team.id, playerId: st.player.id })
+                                }
+                                className="w-full flex items-center justify-between gap-2 rounded-lg bg-white/[0.04] hover:bg-white/[0.09] px-2.5 py-1.5 text-xs text-left cursor-pointer transition-colors"
                               >
                                 <span className="truncate text-slate-100">
                                   <b className="text-cyan-300 mr-1">
@@ -1235,7 +1270,7 @@ export default function DynamicTournamentView({
                                   {st.redCards > 0 ? '🟥 ' : ''}
                                   {st.minutesPlayed > 0 ? `${toBn(st.minutesPlayed)}'` : 'বেঞ্চ'}
                                 </span>
-                              </div>
+                              </button>
                             ))}
                           </div>
                         )}
@@ -1244,6 +1279,131 @@ export default function DynamicTournamentView({
                   </div>
                 </div>
               )}
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* Player Tournament History Modal */}
+      {selectedPlayer !== null && (() => {
+        const hist = getPlayerTournamentHistory(
+          state,
+          selectedPlayer.teamId,
+          selectedPlayer.playerId,
+          nowMs
+        );
+        if (!hist) return null;
+        return (
+          <div
+            onClick={() => setSelectedPlayer(null)}
+            className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-4 bg-[#040714]/85 backdrop-blur-md"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-lg max-h-[85vh] overflow-y-auto rounded-3xl border border-white/15 bg-[#0b1128] p-5 sm:p-6 space-y-5 shadow-2xl"
+            >
+              <div className="flex items-start justify-between gap-3 border-b border-white/10 pb-4">
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <div
+                    className="w-14 h-14 rounded-2xl grid place-items-center text-xl font-extrabold text-white border-2 border-white/80 shrink-0 shadow-lg"
+                    style={{
+                      background: `linear-gradient(135deg, hsl(${hist.team.hue} 80% 52%), hsl(${hist.team.hue + 35} 75% 36%))`,
+                    }}
+                  >
+                    #{toBn(hist.player.jerseyNo)}
+                  </div>
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span className="px-2 py-0.5 rounded bg-white/10 text-[10px] font-bold text-[#ffcf4a]">
+                        {hist.player.position ?? 'CM'}
+                      </span>
+                      <span className="text-xs text-[#8d97c4] truncate">{hist.team.name}</span>
+                    </div>
+                    <h3 className="font-bangla-display text-xl font-bold text-white truncate">
+                      {hist.player.name}
+                    </h3>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedPlayer(null)}
+                  className="p-2 rounded-xl bg-white/[0.06] text-white hover:bg-white/10 cursor-pointer shrink-0"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Career Summary Stats */}
+              <div className="grid grid-cols-5 gap-2 text-center">
+                {[
+                  { label: 'ম্যাচ', val: toBn(hist.matchesPlayed), color: 'text-white' },
+                  { label: 'মিনিট', val: `${toBn(hist.totalMinutes)}'`, color: 'text-cyan-300' },
+                  { label: 'গোল', val: toBn(hist.totalGoals), color: 'text-[#ffcf4a]' },
+                  { label: 'হলুদ', val: toBn(hist.totalYellow), color: 'text-amber-300' },
+                  { label: 'লাল', val: toBn(hist.totalRed), color: 'text-rose-400' },
+                ].map((s) => (
+                  <div
+                    key={s.label}
+                    className="rounded-xl bg-white/[0.05] border border-white/10 py-2.5 px-1"
+                  >
+                    <div className={`text-base sm:text-lg font-extrabold tabular-nums ${s.color}`}>
+                      {s.val}
+                    </div>
+                    <div className="text-[10px] text-[#8d97c4]">{s.label}</div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Match-by-Match Breakdown */}
+              <div className="space-y-2">
+                <div className="text-xs font-semibold text-[#ffcf4a]">ম্যাচভিত্তিক ইতিহাস</div>
+                {hist.matchHistory.length === 0 ? (
+                  <div className="text-xs text-[#8d97c4] py-4 text-center rounded-xl border border-dashed border-white/10">
+                    এই খেলোয়াড় এখনো কোনো ম্যাচ খেলেনি।
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {hist.matchHistory.map((m) => (
+                      <div
+                        key={m.matchNo}
+                        className="rounded-xl bg-white/[0.04] border border-white/10 p-3 space-y-1.5 text-xs"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold text-white">
+                            ম্যাচ {toBn(m.matchNo)} ({m.roundLabel}) · বনাম {m.opponentName}
+                          </span>
+                          <span className="text-[#ffcf4a] font-bold tabular-nums shrink-0">
+                            {m.scoreText}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#8d97c4]">
+                          <span>
+                            {m.statusLabel}
+                            {m.minutesPlayed > 0 ? ` · ${toBn(m.minutesPlayed)}' খেলেছে` : ''}
+                          </span>
+                          <span className="flex items-center gap-2">
+                            {m.goalMinutes.length > 0 && (
+                              <span className="text-[#ffcf4a]">
+                                ⚽ {m.goalMinutes.map((g) => `${toBn(g)}'`).join(', ')}
+                              </span>
+                            )}
+                            {m.yellowMinutes.length > 0 && (
+                              <span className="text-amber-300">
+                                🟨 {m.yellowMinutes.map((y) => `${toBn(y)}'`).join(', ')}
+                              </span>
+                            )}
+                            {m.redMinutes.length > 0 && (
+                              <span className="text-rose-300">
+                                🟥 {m.redMinutes.map((r) => `${toBn(r)}'`).join(', ')}
+                              </span>
+                            )}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         );
