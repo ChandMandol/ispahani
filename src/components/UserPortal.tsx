@@ -11,7 +11,6 @@ import {
   Plus,
   Settings,
   Trash2,
-  UserPlus,
   Users,
 } from 'lucide-react';
 import type {
@@ -54,12 +53,16 @@ export default function UserPortal({
   const [checkingAuth, setCheckingAuth] = useState(true);
 
   // Auth form
-  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
-  const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [authError, setAuthError] = useState<string | null>(null);
   const [authBusy, setAuthBusy] = useState(false);
+
+  // Initial password setup after first Google login
+  const [initPass, setInitPass] = useState('');
+  const [initConfirmPass, setInitConfirmPass] = useState('');
+  const [initPassErr, setInitPassErr] = useState<string | null>(null);
+  const [initPassBusy, setInitPassBusy] = useState(false);
   const [googleClientId, setGoogleClientId] = useState<string>(
     () =>
       (import.meta as unknown as { env?: Record<string, string | undefined> }).env
@@ -148,7 +151,9 @@ export default function UserPortal({
         setStoredUserToken(data.token);
         setToken(data.token);
         setUser(data.user);
-        onNavigate('/dashboard');
+        if (!data.user.needsPasswordSetup) {
+          onNavigate('/dashboard');
+        }
       } catch {
         setAuthError('সার্ভারের সাথে সংযোগ করা যায়নি।');
       } finally {
@@ -233,7 +238,7 @@ export default function UserPortal({
   }, [token, verifySession]);
 
   useEffect(() => {
-    if (user && token) {
+    if (user && token && !user.needsPasswordSetup) {
       if (mode === 'login') {
         onNavigate('/dashboard');
       } else {
@@ -247,12 +252,10 @@ export default function UserPortal({
     setAuthError(null);
     setAuthBusy(true);
     try {
-      const endpoint = authMode === 'register' ? '/api/auth/register' : '/api/auth/login';
-      const payload = authMode === 'register' ? { name, email, password } : { email, password };
-      const res = await fetch(endpoint, {
+      const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({ email, password }),
       });
       const data = (await res.json().catch(() => ({}))) as {
         user?: UserProfile;
@@ -381,61 +384,14 @@ export default function UserPortal({
 
           <div>
             <h1 className="font-bangla-display text-2xl font-bold text-white">
-              {authMode === 'login' ? 'অ্যাকাউন্ট লগইন' : 'নতুন অ্যাকাউন্ট তৈরি করুন'}
+              অ্যাকাউন্ট লগইন
             </h1>
             <p className="text-xs sm:text-sm text-[#8d97c4] mt-1">
-              লগইন করে নিজের টুর্নামেন্ট তৈরি ও লাইভ স্কোর পরিচালনা করুন।
+              লগইন বা Google দিয়ে সাইন ইন করে আপনার টুর্নামেন্ট ও লাইভ স্কোর পরিচালনা করুন।
             </p>
           </div>
 
-          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-white/[0.05] border border-white/10">
-            <button
-              type="button"
-              onClick={() => {
-                setAuthMode('login');
-                setAuthError(null);
-              }}
-              className={`min-h-[40px] rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center justify-center gap-1.5 ${
-                authMode === 'login'
-                  ? 'bg-gradient-to-r from-[#7c5cff] to-[#ff4fa3] text-white'
-                  : 'text-[#8d97c4] hover:text-white'
-              }`}
-            >
-              <LogIn className="w-3.5 h-3.5" />
-              লগইন
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setAuthMode('register');
-                setAuthError(null);
-              }}
-              className={`min-h-[40px] rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center justify-center gap-1.5 ${
-                authMode === 'register'
-                  ? 'bg-gradient-to-r from-[#7c5cff] to-[#ff4fa3] text-white'
-                  : 'text-[#8d97c4] hover:text-white'
-              }`}
-            >
-              <UserPlus className="w-3.5 h-3.5" />
-              রেজিস্টার
-            </button>
-          </div>
-
           <form onSubmit={handleAuthSubmit} className="space-y-4">
-            {authMode === 'register' && (
-              <div>
-                <label className="block text-xs text-[#8d97c4] mb-1">আপনার নাম</label>
-                <input
-                  type="text"
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="যেমন: চাঁদ মণ্ডল"
-                  className="w-full min-h-[44px] rounded-xl bg-white/[0.06] border border-white/15 px-3.5 text-sm text-white focus:outline-none focus:border-cyan-400"
-                />
-              </div>
-            )}
-
             <div>
               <label className="block text-xs text-[#8d97c4] mb-1">ইমেইল</label>
               <input
@@ -470,13 +426,10 @@ export default function UserPortal({
             <button
               type="submit"
               disabled={authBusy}
-              className="w-full min-h-[46px] rounded-xl font-semibold text-sm bg-gradient-to-r from-[#7c5cff] to-[#ff4fa3] text-white shadow-lg cursor-pointer disabled:opacity-50"
+              className="w-full min-h-[46px] rounded-xl font-semibold text-sm bg-gradient-to-r from-[#7c5cff] to-[#ff4fa3] text-white shadow-lg cursor-pointer disabled:opacity-50 inline-flex items-center justify-center gap-2"
             >
-              {authBusy
-                ? 'অপেক্ষা করুন...'
-                : authMode === 'login'
-                  ? 'লগইন করুন'
-                  : 'অ্যাকাউন্ট তৈরি করুন'}
+              <LogIn className="w-4 h-4" />
+              {authBusy ? 'অপেক্ষা করুন...' : 'লগইন করুন'}
             </button>
           </form>
 
@@ -490,6 +443,132 @@ export default function UserPortal({
               <div ref={googleBtnRef} className="flex justify-center min-h-[44px]" />
             </div>
           )}
+        </div>
+      </div>
+    );
+  }
+
+  if (user.needsPasswordSetup) {
+    return (
+      <div className="min-h-screen flex items-center justify-center px-4 py-10">
+        <div className="w-full max-w-md rounded-3xl border border-white/15 bg-[#0b1128]/95 p-6 sm:p-8 shadow-2xl space-y-6">
+          <div className="flex items-center justify-between">
+            <img
+              src="/logo.png"
+              alt="KhelaLive"
+              className="h-8 w-auto object-contain rounded-md shrink-0"
+            />
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="inline-flex items-center gap-1.5 text-xs text-rose-300 hover:text-rose-200 cursor-pointer"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              লগআউট
+            </button>
+          </div>
+
+          <div>
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-400/30 text-[11px] font-semibold text-cyan-300 mb-2">
+              {user.email}
+            </div>
+            <h1 className="font-bangla-display text-2xl font-bold text-white">
+              পাসওয়ার্ড সেট করুন
+            </h1>
+            <p className="text-xs sm:text-sm text-[#8d97c4] mt-1">
+              স্বাগতম, {user.name}! ড্যাশবোর্ডে প্রবেশ করার আগে আপনার অ্যাকাউন্টের জন্য একটি পাসওয়ার্ড সেট করুন।
+            </p>
+          </div>
+
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!token) return;
+              if (initPass.length < 6) {
+                setInitPassErr('পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।');
+                return;
+              }
+              if (initPass !== initConfirmPass) {
+                setInitPassErr('পাসওয়ার্ড এবং কনফার্ম পাসওয়ার্ড মিলছে না।');
+                return;
+              }
+              setInitPassBusy(true);
+              setInitPassErr(null);
+              try {
+                const res = await fetch('/api/auth/set-initial-password', {
+                  method: 'POST',
+                  headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${token}`,
+                  },
+                  body: JSON.stringify({
+                    password: initPass,
+                    confirmPassword: initConfirmPass,
+                  }),
+                });
+                const data = (await res.json().catch(() => ({}))) as {
+                  user?: UserProfile;
+                  token?: string;
+                  error?: string;
+                };
+                if (!res.ok || !data.token || !data.user) {
+                  setInitPassErr(data.error || 'পাসওয়ার্ড সেট করা যায়নি।');
+                  return;
+                }
+                setStoredUserToken(data.token);
+                setToken(data.token);
+                setUser(data.user);
+                setInitPass('');
+                setInitConfirmPass('');
+                onNavigate('/dashboard');
+              } catch {
+                setInitPassErr('সার্ভারের সাথে সংযোগ করা যায়নি।');
+              } finally {
+                setInitPassBusy(false);
+              }
+            }}
+            className="space-y-4"
+          >
+            <div>
+              <label className="block text-xs text-[#8d97c4] mb-1">নতুন পাসওয়ার্ড</label>
+              <input
+                type="password"
+                required
+                minLength={6}
+                value={initPass}
+                onChange={(e) => setInitPass(e.target.value)}
+                placeholder="কমপক্ষে ৬ অক্ষর"
+                className="w-full min-h-[44px] rounded-xl bg-white/[0.06] border border-white/15 px-3.5 text-sm text-white focus:outline-none focus:border-cyan-400"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs text-[#8d97c4] mb-1">কনফার্ম পাসওয়ার্ড</label>
+              <input
+                type="password"
+                required
+                minLength={6}
+                value={initConfirmPass}
+                onChange={(e) => setInitConfirmPass(e.target.value)}
+                placeholder="পাসওয়ার্ডটি আবার লিখুন"
+                className="w-full min-h-[44px] rounded-xl bg-white/[0.06] border border-white/15 px-3.5 text-sm text-white focus:outline-none focus:border-cyan-400"
+              />
+            </div>
+
+            {initPassErr && (
+              <div className="rounded-xl bg-rose-500/15 border border-rose-400/30 px-3.5 py-2.5 text-xs text-rose-200">
+                {initPassErr}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={initPassBusy}
+              className="w-full min-h-[46px] rounded-xl font-semibold text-sm bg-gradient-to-r from-[#7c5cff] to-[#ff4fa3] text-white shadow-lg cursor-pointer disabled:opacity-50"
+            >
+              {initPassBusy ? 'সেভ হচ্ছে...' : 'পাসওয়ার্ড সেট করে এগিয়ে যান'}
+            </button>
+          </form>
         </div>
       </div>
     );

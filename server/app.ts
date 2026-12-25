@@ -19,7 +19,6 @@ import {
   listTournaments,
   loginUser,
   loginWithGoogle,
-  registerUser,
   removeDynamicMatchEvent,
   removeDynamicTeamPlayer,
   removeTournamentModerator,
@@ -28,6 +27,7 @@ import {
   setDynamicMatchPeriod,
   setDynamicMedia,
   setDynamicTeamLogo,
+  setInitialUserPassword,
   startDynamicMatch,
   togglePauseDynamicMatch,
   updateDynamicMatch,
@@ -520,26 +520,28 @@ export function createApiApp(): express.Express {
     res.json({ ok: true });
   });
 
-  app.post('/api/auth/register', async (req, res) => {
-    const ip = req.ip || 'unknown';
-    if (!checkRateLimit(ip)) {
-      res.status(429).json({ error: 'অতিরিক্ত চেষ্টা করা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।' });
+  app.post('/api/auth/set-initial-password', async (req, res) => {
+    const user = getRequestUser(req);
+    if (!user) {
+      res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
       return;
     }
-    try {
-      const result = await registerUser({
-        name: typeof req.body?.name === 'string' ? req.body.name : '',
-        email: typeof req.body?.email === 'string' ? req.body.email : '',
-        password: typeof req.body?.password === 'string' ? req.body.password : '',
-      });
-      if ('error' in result) {
-        res.status(400).json({ error: result.error });
-        return;
-      }
-      res.status(201).json({ user: result.user, token: result.token });
-    } catch {
-      res.status(500).json({ error: 'অ্যাকাউন্ট তৈরি করা যায়নি।' });
+    const result = await setInitialUserPassword(
+      user.id,
+      typeof req.body?.password === 'string' ? req.body.password : '',
+      typeof req.body?.confirmPassword === 'string' ? req.body.confirmPassword : ''
+    );
+    if (!result.ok) {
+      res.status(400).json({ error: result.error });
+      return;
     }
+    res.json({ user: result.user, token: result.token });
+  });
+
+  app.post('/api/auth/register', (_req, res) => {
+    res.status(403).json({
+      error: 'ম্যানুয়াল রেজিস্ট্রেশন বন্ধ আছে। অনুগ্রহ করে Google দিয়ে সাইন ইন করুন।',
+    });
   });
 
   app.post('/api/auth/login', async (req, res) => {

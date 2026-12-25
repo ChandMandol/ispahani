@@ -31,6 +31,7 @@ interface UserTokenPayload {
   uid: string;
   name: string;
   email: string;
+  nps?: boolean;
   exp: number;
 }
 
@@ -40,6 +41,7 @@ export function issueUserToken(user: UserProfile): string {
     uid: user.id,
     name: user.name,
     email: user.email,
+    ...(user.needsPasswordSetup ? { nps: true } : {}),
     exp: Date.now() + TOKEN_TTL_MS * 14, // 7 days
   };
   const encoded = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
@@ -72,7 +74,12 @@ export function verifyUserToken(token: string | undefined): UserProfile | null {
       return null;
     }
     if (Date.now() > payload.exp) return null;
-    return { id: payload.uid, name: payload.name, email: payload.email };
+    return {
+      id: payload.uid,
+      name: payload.name,
+      email: payload.email,
+      ...(payload.nps ? { needsPasswordSetup: true } : {}),
+    };
   } catch {
     return null;
   }
@@ -1258,14 +1265,21 @@ export async function loginWithGoogle(
 
   await ensureDbSchema();
   const db = getDbPool();
-  const existing = await db.query<{ id: string; name: string; email: string }>(
-    'SELECT id, name, email FROM users WHERE email = $1',
-    [email]
-  );
+  const existing = await db.query<{
+    id: string;
+    name: string;
+    email: string;
+    password_set: boolean;
+  }>('SELECT id, name, email, password_set FROM users WHERE email = $1', [email]);
 
   let user: UserProfile;
   if (existing.rows[0]) {
-    user = existing.rows[0];
+    user = {
+      id: existing.rows[0].id,
+      name: existing.rows[0].name,
+      email: existing.rows[0].email,
+      ...(existing.rows[0].password_set === false ? { needsPasswordSetup: true } : {}),
+    };
   } else {
     const rawName = typeof info.name === 'string' ? info.name.trim() : '';
     const name = (rawName || email.split('@')[0] || 'User').slice(0, 60);
@@ -1273,14 +1287,43 @@ export async function loginWithGoogle(
       id: crypto.randomUUID(),
       name,
       email,
+      needsPasswordSetup: true,
     };
     const randomPass = hashPassword(crypto.randomBytes(24).toString('hex'));
     await db.query(
-      'INSERT INTO users (id, name, email, password_hash) VALUES ($1, $2, $3, $4)',
+      'INSERT INTO users (id, name, email, password_hash, password_set) VALUES ($1, $2, $3, $4, FALSE)',
       [user.id, user.name, user.email, randomPass]
     );
   }
 
+  return { ok: true, user, token: issueUserToken(user) };
+}
+
+export async function setInitialUserPassword(
+  userId: string,
+  password: string,
+  confirmPassword: string
+): Promise<{ ok: true; user: UserProfile; token: string } | { ok: false; error: string }> {
+  if (!isDatabaseConfigured()) return { ok: false, error: 'DATABASE_URL সেট করা নেই।' };
+  if (password.length < 6 || password.length > 128) {
+    return { ok: false, error: 'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।' };
+  }
+  if (password !== confirmPassword) {
+    return { ok: false, error: 'পাসওয়ার্ড এবং কনফার্ম পাসওয়ার্ড মিলছে না।' };
+  }
+  await ensureDbSchema();
+  const db = getDbPool();
+  const { rows } = await db.query<{ id: string; name: string; email: string }>(
+    'UPDATE users SET password_hash = $1, password_set = TRUE WHERE id = $2 RETURNING id, name, email',
+    [hashPassword(password), userId]
+  );
+  if (!rows[0]) return { ok: false, error: 'ইউজার পাওয়া যায়নি।' };
+  const user: UserProfile = {
+    id: rows[0].id,
+    name: rows[0].name,
+    email: rows[0].email,
+    needsPasswordSetup: false,
+  };
   return { ok: true, user, token: issueUserToken(user) };
 }
 
