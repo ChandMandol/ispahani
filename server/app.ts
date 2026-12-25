@@ -742,7 +742,15 @@ export function createApiApp(): express.Express {
       return;
     }
     const period = req.body?.period;
-    if (period !== '1H' && period !== 'HT' && period !== '2H') {
+    if (
+      period !== '1H' &&
+      period !== 'HT' &&
+      period !== '2H' &&
+      period !== 'ET1' &&
+      period !== 'ET_HT' &&
+      period !== 'ET2' &&
+      period !== 'PEN'
+    ) {
       res.status(400).json({ error: 'অবৈধ পিরিয়ড।' });
       return;
     }
@@ -818,6 +826,8 @@ export function createApiApp(): express.Express {
         venues: Array.isArray(req.body?.venues) ? req.body.venues : undefined,
         halfMinutes:
           typeof req.body?.halfMinutes === 'number' ? req.body.halfMinutes : undefined,
+        etHalfMinutes:
+          typeof req.body?.etHalfMinutes === 'number' ? req.body.etHalfMinutes : undefined,
         schedule: req.body?.schedule,
       })
     );

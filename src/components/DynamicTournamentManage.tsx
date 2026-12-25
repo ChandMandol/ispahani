@@ -125,7 +125,10 @@ function DynamicMatchAdminCard({
   onDeleteMatch: (no: number) => Promise<void>;
   onStartMatch: (no: number) => Promise<void>;
   onTogglePauseMatch: (no: number, paused: boolean) => Promise<void>;
-  onSetPeriod: (no: number, period: '1H' | 'HT' | '2H') => Promise<void>;
+  onSetPeriod: (
+    no: number,
+    period: '1H' | 'HT' | '2H' | 'ET1' | 'ET_HT' | 'ET2' | 'PEN'
+  ) => Promise<void>;
   onAddEvent: (
     no: number,
     ev: {
@@ -180,7 +183,12 @@ function DynamicMatchAdminCard({
   }, [rec?.startedAt, done]);
 
   const elapsedMinute = getMatchElapsedMinutes(rec, nowMs);
-  const elapsedClock = getMatchElapsedClock(rec, nowMs, state.halfMinutes ?? 45);
+  const elapsedClock = getMatchElapsedClock(
+    rec,
+    nowMs,
+    state.halfMinutes ?? 45,
+    state.etHalfMinutes ?? 15
+  );
 
   useEffect(() => {
     if (teamAId && (!evTeamId || (evTeamId !== teamAId && evTeamId !== teamBId))) {
@@ -509,7 +517,7 @@ function DynamicMatchAdminCard({
             </button>
           )}
 
-          {isDraw && (showPenalty || hasAnyPen) && (
+          {isDraw && (showPenalty || hasAnyPen || rec?.period === 'PEN') && (
             <div className="bg-amber-500/10 border border-amber-400/25 rounded-xl p-3 space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-amber-200">
@@ -602,7 +610,7 @@ function DynamicMatchAdminCard({
                     )}
                   </button>
                 )}
-                {!done && rec?.period !== 'HT' && rec?.period !== '2H' && (
+                {!done && (!rec?.period || rec.period === '1H') && (
                   <button
                     type="button"
                     disabled={busy}
@@ -620,6 +628,62 @@ function DynamicMatchAdminCard({
                     className="min-h-[42px] px-3 py-2 rounded-xl text-xs font-semibold border border-cyan-400/40 bg-cyan-500/20 text-cyan-200 cursor-pointer"
                   >
                     ২য় অর্ধ শুরু ({toBn(state.halfMinutes ?? 45)}&apos;)
+                  </button>
+                )}
+                {!done && rec?.period === '2H' && isDraw && (
+                  <>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => onSetPeriod(def.matchNo, 'ET1')}
+                      className="min-h-[42px] px-3 py-2 rounded-xl text-xs font-semibold border border-indigo-400/40 bg-indigo-500/20 text-indigo-200 cursor-pointer"
+                    >
+                      এক্সট্রা টাইম (ET ১ম অর্ধ)
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => {
+                        setShowPenalty(true);
+                        void onSetPeriod(def.matchNo, 'PEN');
+                      }}
+                      className="min-h-[42px] px-3 py-2 rounded-xl text-xs font-semibold border border-amber-400/40 bg-amber-500/20 text-amber-200 cursor-pointer"
+                    >
+                      সরাসরি পেনাল্টি
+                    </button>
+                  </>
+                )}
+                {!done && rec?.period === 'ET1' && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => onSetPeriod(def.matchNo, 'ET_HT')}
+                    className="min-h-[42px] px-3 py-2 rounded-xl text-xs font-semibold border border-purple-400/35 bg-purple-500/15 text-purple-200 cursor-pointer"
+                  >
+                    ET হাফটাইম
+                  </button>
+                )}
+                {!done && rec?.period === 'ET_HT' && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => onSetPeriod(def.matchNo, 'ET2')}
+                    className="min-h-[42px] px-3 py-2 rounded-xl text-xs font-semibold border border-cyan-400/40 bg-cyan-500/20 text-cyan-200 cursor-pointer"
+                  >
+                    ET ২য় অর্ধ শুরু ({toBn((state.halfMinutes ?? 45) * 2 + (state.etHalfMinutes ?? 15))}&apos;)
+                  </button>
+                )}
+                {!done && rec?.period === 'ET2' && isDraw && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      setShowPenalty(true);
+                      void onSetPeriod(def.matchNo, 'PEN');
+                    }}
+                    className="min-h-[42px] px-3 py-2 rounded-xl text-xs font-semibold border border-amber-400/40 bg-amber-500/20 text-amber-200 cursor-pointer"
+                  >
+                    পেনাল্টি শুটআউট
                   </button>
                 )}
               </>
@@ -1289,6 +1353,7 @@ export default function DynamicTournamentManage({
   const [venueDraft, setVenueDraft] = useState('');
   const [venuesDraft, setVenuesDraft] = useState<string[]>([]);
   const [halfMinutesDraft, setHalfMinutesDraft] = useState<number>(45);
+  const [etHalfMinutesDraft, setEtHalfMinutesDraft] = useState<number>(15);
   const [newVenueInput, setNewVenueInput] = useState('');
 
   const bannerRef = useRef<HTMLInputElement>(null);
@@ -1321,6 +1386,7 @@ export default function DynamicTournamentManage({
         setSubtitleDraft(data.subtitle);
         setVenueDraft(data.venue);
         setHalfMinutesDraft(data.halfMinutes ?? 45);
+        setEtHalfMinutesDraft(data.etHalfMinutes ?? 15);
         setVenuesDraft(
           data.venues && data.venues.length > 0
             ? data.venues
@@ -1559,10 +1625,15 @@ export default function DynamicTournamentManage({
                       { method: 'POST', body: JSON.stringify({ period }) }
                     );
                     setState(updated);
-                    showToast(
-                      'ok',
-                      period === 'HT' ? 'হাফটাইম বিরতি শুরু' : '২য় অর্ধ শুরু হয়েছে'
-                    );
+                    const labels: Record<string, string> = {
+                      HT: 'হাফটাইম বিরতি শুরু',
+                      '2H': '২য় অর্ধ শুরু হয়েছে',
+                      ET1: 'এক্সট্রা টাইম ১ম অর্ধ শুরু হয়েছে',
+                      ET_HT: 'এক্সট্রা টাইম হাফটাইম',
+                      ET2: 'এক্সট্রা টাইম ২য় অর্ধ শুরু হয়েছে',
+                      PEN: 'পেনাল্টি শুটআউট শুরু হয়েছে',
+                    };
+                    showToast('ok', labels[period] ?? 'আপডেট হয়েছে');
                   } catch (err) {
                     showToast('err', err instanceof Error ? err.message : 'পরিবর্তন করা যায়নি');
                   }
@@ -1715,6 +1786,7 @@ export default function DynamicTournamentManage({
                       venue: venueDraft,
                       venues: venuesDraft,
                       halfMinutes: halfMinutesDraft,
+                      etHalfMinutes: etHalfMinutesDraft,
                     }),
                   });
                   setState(updated);
@@ -1780,6 +1852,39 @@ export default function DynamicTournamentManage({
                       value={halfMinutesDraft}
                       onChange={(e) =>
                         setHalfMinutesDraft(Math.max(5, Math.min(60, Number(e.target.value) || 45)))
+                      }
+                      className="w-20 min-h-[36px] rounded-xl bg-white/[0.06] border border-white/15 px-2 text-xs text-center text-white"
+                    />
+                  </div>
+                </div>
+                <div className="sm:col-span-2 space-y-2 pt-2 border-t border-white/10">
+                  <label className="block text-xs font-semibold text-indigo-300">
+                    এক্সট্রা টাইম প্রতি হাফের সময় (মিনিট) — মোট ET {toBn(etHalfMinutesDraft * 2)} মিনিট
+                  </label>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {[5, 10, 15].map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => setEtHalfMinutesDraft(m)}
+                        className={`min-h-[36px] px-3 rounded-xl text-xs font-semibold border cursor-pointer ${
+                          etHalfMinutesDraft === m
+                            ? 'bg-indigo-400 text-slate-950 border-indigo-300'
+                            : 'bg-white/[0.05] text-white border-white/15'
+                        }`}
+                      >
+                        {toBn(m)} মিনিট
+                      </button>
+                    ))}
+                    <input
+                      type="number"
+                      min={5}
+                      max={30}
+                      value={etHalfMinutesDraft}
+                      onChange={(e) =>
+                        setEtHalfMinutesDraft(
+                          Math.max(5, Math.min(30, Number(e.target.value) || 15))
+                        )
                       }
                       className="w-20 min-h-[36px] rounded-xl bg-white/[0.06] border border-white/15 px-2 text-xs text-center text-white"
                     />

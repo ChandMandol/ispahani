@@ -216,7 +216,7 @@ function DynamicMatchCard({
     rec!.sa === rec!.sb &&
     isValidScore(rec?.pa) &&
     isValidScore(rec?.pb);
-  const elapsedClock = getMatchElapsedClock(rec, nowMs, state.halfMinutes ?? 45);
+  const elapsedClock = getMatchElapsedClock(rec, nowMs, state.halfMinutes ?? 45, state.etHalfMinutes ?? 15);
 
   return (
     <div
@@ -905,7 +905,7 @@ export default function DynamicTournamentView({
         const teamB = teamBId ? state.teams[teamBId] ?? null : null;
         const rec = state.matches[def.matchNo];
         const elapsed = getMatchElapsedMinutes(rec, nowMs);
-        const elapsedClock = getMatchElapsedClock(rec, nowMs, state.halfMinutes ?? 45);
+        const elapsedClock = getMatchElapsedClock(rec, nowMs, state.halfMinutes ?? 45, state.etHalfMinutes ?? 15);
         const statsA = getTeamMatchPlayerStats(teamA, rec?.lineupA, rec?.events, elapsed);
         const statsB = getTeamMatchPlayerStats(teamB, rec?.lineupB, rec?.events, elapsed);
 

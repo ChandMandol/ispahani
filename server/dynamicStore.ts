@@ -210,6 +210,7 @@ export async function createDynamicTournament(
     venue: (input.venue || '').trim().slice(0, 120) || 'নির্ধারিত ভেন্যু',
     venues: (input.venue || '').trim() ? [(input.venue || '').trim().slice(0, 120)] : ['নির্ধারিত ভেন্যু'],
     halfMinutes: 45,
+    etHalfMinutes: 15,
     teamCount,
     teams,
     matches: {},
@@ -490,6 +491,7 @@ export async function updateDynamicSettings(
     venue?: string;
     venues?: string[];
     halfMinutes?: number;
+    etHalfMinutes?: number;
     schedule?: ScheduleDay[];
   }
 ): Promise<{ ok: true; tournament: DynamicTournamentState } | { ok: false; error: string }> {
@@ -510,6 +512,9 @@ export async function updateDynamicSettings(
   }
   if (typeof input.halfMinutes === 'number' && Number.isFinite(input.halfMinutes)) {
     state.halfMinutes = Math.max(5, Math.min(60, Math.floor(input.halfMinutes)));
+  }
+  if (typeof input.etHalfMinutes === 'number' && Number.isFinite(input.etHalfMinutes)) {
+    state.etHalfMinutes = Math.max(5, Math.min(30, Math.floor(input.etHalfMinutes)));
   }
   if (Array.isArray(input.venues)) {
     const unique = new Set<string>();
@@ -1022,7 +1027,7 @@ export async function setDynamicMatchPeriod(
   slug: string,
   userId: string,
   matchNo: number,
-  period: '1H' | 'HT' | '2H'
+  period: '1H' | 'HT' | '2H' | 'ET1' | 'ET_HT' | 'ET2' | 'PEN'
 ): Promise<{ ok: true; tournament: DynamicTournamentState } | { ok: false; error: string }> {
   const state = await getDynamicTournamentBySlug(slug);
   if (!state) return { ok: false, error: 'টুর্নামেন্ট পাওয়া যায়নি।' };
@@ -1035,57 +1040,71 @@ export async function setDynamicMatchPeriod(
   }
   const prev = state.matches[matchNo];
   const halfSec = Math.max(5, Math.min(60, Math.floor(state.halfMinutes ?? 45))) * 60;
+  const fullSec = halfSec * 2;
+  const etHalfSec = Math.max(5, Math.min(30, Math.floor(state.etHalfMinutes ?? 15))) * 60;
+
+  const base = {
+    sa: prev?.sa ?? 0,
+    sb: prev?.sb ?? 0,
+    pa: prev?.pa ?? null,
+    pb: prev?.pb ?? null,
+    done: false,
+    w: null as 0 | 1 | null,
+    endedMinute: null,
+    lineupA: prev?.lineupA,
+    lineupB: prev?.lineupB,
+    events: prev?.events ?? [],
+  };
 
   if (period === 'HT') {
-    state.matches[matchNo] = {
-      sa: prev?.sa ?? 0,
-      sb: prev?.sb ?? 0,
-      pa: prev?.pa ?? null,
-      pb: prev?.pb ?? null,
-      done: false,
-      w: null,
-      startedAt: null,
-      endedMinute: null,
-      paused: true,
-      elapsedSeconds: halfSec,
-      period: 'HT',
-      lineupA: prev?.lineupA,
-      lineupB: prev?.lineupB,
-      events: prev?.events ?? [],
-    };
+    state.matches[matchNo] = { ...base, startedAt: null, paused: true, elapsedSeconds: halfSec, period };
   } else if (period === '2H') {
     state.matches[matchNo] = {
-      sa: prev?.sa ?? 0,
-      sb: prev?.sb ?? 0,
-      pa: prev?.pa ?? null,
-      pb: prev?.pb ?? null,
-      done: false,
-      w: null,
+      ...base,
       startedAt: new Date().toISOString(),
-      endedMinute: null,
       paused: false,
       elapsedSeconds: halfSec,
-      period: '2H',
-      lineupA: prev?.lineupA,
-      lineupB: prev?.lineupB,
-      events: prev?.events ?? [],
+      period,
+    };
+  } else if (period === 'ET1') {
+    state.matches[matchNo] = {
+      ...base,
+      startedAt: new Date().toISOString(),
+      paused: false,
+      elapsedSeconds: fullSec,
+      period,
+    };
+  } else if (period === 'ET_HT') {
+    state.matches[matchNo] = {
+      ...base,
+      startedAt: null,
+      paused: true,
+      elapsedSeconds: fullSec + etHalfSec,
+      period,
+    };
+  } else if (period === 'ET2') {
+    state.matches[matchNo] = {
+      ...base,
+      startedAt: new Date().toISOString(),
+      paused: false,
+      elapsedSeconds: fullSec + etHalfSec,
+      period,
+    };
+  } else if (period === 'PEN') {
+    state.matches[matchNo] = {
+      ...base,
+      startedAt: null,
+      paused: true,
+      elapsedSeconds: Math.max(prev?.elapsedSeconds ?? 0, fullSec),
+      period,
     };
   } else {
     state.matches[matchNo] = {
-      sa: prev?.sa ?? 0,
-      sb: prev?.sb ?? 0,
-      pa: prev?.pa ?? null,
-      pb: prev?.pb ?? null,
-      done: false,
-      w: null,
+      ...base,
       startedAt: new Date().toISOString(),
-      endedMinute: null,
       paused: false,
       elapsedSeconds: 0,
       period: '1H',
-      lineupA: prev?.lineupA,
-      lineupB: prev?.lineupB,
-      events: prev?.events ?? [],
     };
   }
   return { ok: true, tournament: await saveDynamicTournament(state) };

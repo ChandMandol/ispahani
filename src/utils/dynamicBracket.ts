@@ -198,32 +198,41 @@ export function getMatchElapsedMinutes(rec: MatchRecord | undefined, nowMs: numb
 export function getMatchElapsedClock(
   rec: MatchRecord | undefined,
   nowMs: number = Date.now(),
-  halfMinutes: number = 45
+  halfMinutes: number = 45,
+  etHalfMinutes: number = 15
 ): string {
   if (!rec || (!rec.startedAt && !rec.elapsedSeconds && !rec.done)) return '';
-  if (rec.period === 'HT') {
-    return 'হাফটাইম';
-  }
+  if (rec.period === 'HT') return 'হাফটাইম';
+  if (rec.period === 'ET_HT') return 'ET হাফটাইম';
+  if (rec.period === 'PEN') return 'পেনাল্টি';
+
   const totalSec = getMatchElapsedSeconds(rec, nowMs);
   const mins = Math.floor(totalSec / 60);
   const secs = totalSec % 60;
   const ss = String(secs).padStart(2, '0');
   const half = Math.max(5, Math.min(60, Math.floor(halfMinutes || 45)));
+  const etHalf = Math.max(5, Math.min(30, Math.floor(etHalfMinutes || 15)));
+
+  const formatExtra = (baseMin: number) => {
+    const extraMin = mins - baseMin;
+    const extraSec = totalSec - baseMin * 60;
+    const exM = String(Math.floor(extraSec / 60)).padStart(2, '0');
+    const exS = String(extraSec % 60).padStart(2, '0');
+    return toBn(`${baseMin}+${extraMin}' (${exM}:${exS})`);
+  };
 
   const period = rec.period ?? '1H';
   if (!rec.done && period === '1H' && mins >= half) {
-    const extraMin = mins - half;
-    const extraSec = totalSec - half * 60;
-    const exM = String(Math.floor(extraSec / 60)).padStart(2, '0');
-    const exS = String(extraSec % 60).padStart(2, '0');
-    return toBn(`${half}+${extraMin}' (${exM}:${exS})`);
+    return formatExtra(half);
   }
   if (!rec.done && period === '2H' && mins >= half * 2) {
-    const extraMin = mins - half * 2;
-    const extraSec = totalSec - half * 2 * 60;
-    const exM = String(Math.floor(extraSec / 60)).padStart(2, '0');
-    const exS = String(extraSec % 60).padStart(2, '0');
-    return toBn(`${half * 2}+${extraMin}' (${exM}:${exS})`);
+    return formatExtra(half * 2);
+  }
+  if (!rec.done && period === 'ET1' && mins >= half * 2 + etHalf) {
+    return formatExtra(half * 2 + etHalf);
+  }
+  if (!rec.done && period === 'ET2' && mins >= half * 2 + etHalf * 2) {
+    return formatExtra(half * 2 + etHalf * 2);
   }
 
   const mm = String(mins).padStart(2, '0');

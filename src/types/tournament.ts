@@ -49,7 +49,7 @@ export interface MatchRecord {
   endedMinute?: number | null;
   paused?: boolean;
   elapsedSeconds?: number;
-  period?: '1H' | 'HT' | '2H' | 'FT';
+  period?: '1H' | 'HT' | '2H' | 'ET1' | 'ET_HT' | 'ET2' | 'PEN' | 'FT';
   lineupA?: string[];
   lineupB?: string[];
   events?: MatchEventItem[];
@@ -141,6 +141,7 @@ export interface DynamicTournamentSummary {
   venue: string;
   venues?: string[];
   halfMinutes?: number;
+  etHalfMinutes?: number;
   teamCount: number;
   liveMatches?: LiveMatchPreview[];
   createdAt: string;
@@ -157,6 +158,7 @@ export interface DynamicTournamentState {
   venue: string;
   venues?: string[];
   halfMinutes?: number;
+  etHalfMinutes?: number;
   teamCount: number;
   teams: Record<string, TeamInfo>;
   matches: Record<number, MatchRecord>;
