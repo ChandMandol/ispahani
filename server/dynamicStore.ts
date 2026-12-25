@@ -249,10 +249,10 @@ export async function createDynamicTournament(
       return { ok: false, error: 'প্রতি গ্রুপ থেকে উত্তীর্ণ দলের সংখ্যা সঠিক নয়।' };
     }
     const totalQualified = groupCount * qualifiersPerGroup;
-    if (![2, 4, 8, 16, 32].includes(totalQualified)) {
+    if (totalQualified < 2 || totalQualified > 32) {
       return {
         ok: false,
-        error: 'মোট উত্তীর্ণ দল (গ্রুপ × কোয়ালিফায়ার) ২, ৪, ৮, ১৬ বা ৩২ হতে হবে।',
+        error: 'মোট উত্তীর্ণ দল ২ থেকে ৩২-এর মধ্যে হতে হবে।',
       };
     }
     const legsPerMatchup: 1 | 2 = input.legsPerMatchup === 2 ? 2 : 1;

@@ -125,6 +125,33 @@ export function generateGroupKnockoutBracket(config: GroupConfig): DynamicMatchD
   let currentSlots = buildCrossSeededSlots(config.groups, config.qualifiersPerGroup);
   let roundIndex = 1;
 
+  // Support non-power-of-2 qualified counts (e.g. 3 groups x 2 = 6 teams -> 2 prelims + 2 byes)
+  const qCount = currentSlots.length;
+  const pow2 = qCount >= 2 ? Math.pow(2, Math.ceil(Math.log2(qCount))) : qCount;
+  if (qCount >= 3 && pow2 > qCount) {
+    const prelimMatches = qCount - pow2 / 2;
+    const byeCount = qCount - prelimMatches * 2;
+    const byeSlots = currentSlots.slice(0, byeCount);
+    const playInSlots = currentSlots.slice(byeCount);
+
+    const prelimWinners: DynamicMatchSource[] = [];
+    for (let i = 0; i < playInSlots.length; i += 2) {
+      const matchNo = nextMatchNo++;
+      defs.push({
+        matchNo,
+        roundIndex,
+        roundLabel: 'নকআউট প্লে-অফ',
+        sourceA: playInSlots[i],
+        sourceB: playInSlots[i + 1],
+        nextMatchNo: null,
+        stage: 'knockout',
+      });
+      prelimWinners.push({ type: 'winner', matchNo });
+    }
+    currentSlots = [...byeSlots, ...prelimWinners];
+    roundIndex++;
+  }
+
   while (currentSlots.length > 1) {
     const roundLabel = getKnockoutRoundLabel(currentSlots.length);
     const nextRoundSlots: DynamicMatchSource[] = [];

@@ -999,6 +999,14 @@ export default function UserPortal({
                       onChange={(e) => {
                         const val = Math.max(4, Math.min(32, Number(e.target.value) || 4));
                         handleTeamCountChange(val);
+                        const maxGc = Math.max(2, Math.floor(val / 2));
+                        const nextGc = Math.min(groupCount, maxGc);
+                        if (nextGc !== groupCount) {
+                          setGroupCount(nextGc);
+                          setTeamGroups(Array.from({ length: 32 }, (_, i) => i % nextGc));
+                        }
+                        const maxQ = Math.max(1, Math.floor(val / nextGc));
+                        if (qualifiersPerGroup > maxQ) setQualifiersPerGroup(maxQ);
                       }}
                       className="w-full min-h-[40px] rounded-xl bg-[#0a0f25] border border-white/15 px-3 text-sm text-white"
                     />
@@ -1011,13 +1019,9 @@ export default function UserPortal({
                         const gc = Number(e.target.value);
                         setGroupCount(gc);
                         setTeamGroups(Array.from({ length: 32 }, (_, i) => i % gc));
-                        const validQuals = [1, 2, 3, 4].filter(
-                          (q) =>
-                            q <= Math.floor(teamCount / gc) &&
-                            [2, 4, 8, 16, 32].includes(gc * q)
-                        );
-                        if (validQuals.length > 0 && !validQuals.includes(qualifiersPerGroup)) {
-                          setQualifiersPerGroup(validQuals[0]);
+                        const maxQ = Math.max(1, Math.floor(teamCount / gc));
+                        if (qualifiersPerGroup > maxQ) {
+                          setQualifiersPerGroup(maxQ);
                         }
                       }}
                       className="w-full min-h-[40px] rounded-xl bg-[#0a0f25] border border-white/15 px-3 text-sm text-white"
@@ -1041,11 +1045,7 @@ export default function UserPortal({
                       className="w-full min-h-[40px] rounded-xl bg-[#0a0f25] border border-white/15 px-3 text-sm text-white"
                     >
                       {[1, 2, 3, 4]
-                        .filter(
-                          (q) =>
-                            q <= Math.floor(teamCount / groupCount) &&
-                            [2, 4, 8, 16, 32].includes(groupCount * q)
-                        )
+                        .filter((q) => q <= Math.floor(teamCount / groupCount))
                         .map((q) => (
                           <option key={q} value={q}>
                             শীর্ষ {toBn(q)} দল (মোট {toBn(groupCount * q)})
