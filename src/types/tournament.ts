@@ -35,6 +35,7 @@ export interface MatchEventItem {
   teamId: string;
   minute: number;
   playerId: string;
+  assistPlayerId?: string;
   inPlayerId?: string;
 }
 
@@ -50,6 +51,7 @@ export interface MatchRecord {
   paused?: boolean;
   elapsedSeconds?: number;
   period?: '1H' | 'HT' | '2H' | 'ET1' | 'ET_HT' | 'ET2' | 'PEN' | 'FT';
+  motm?: { teamId: string; playerId: string } | null;
   lineupA?: string[];
   lineupB?: string[];
   events?: MatchEventItem[];
@@ -153,6 +155,7 @@ export interface DynamicTournamentState {
   slug: string;
   ownerId: string;
   ownerName: string;
+  moderators?: UserProfile[];
   title: string;
   subtitle: string;
   venue: string;

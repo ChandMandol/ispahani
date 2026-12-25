@@ -337,8 +337,10 @@ export interface PlayerMatchHistoryItem {
   statusLabel: string;
   minutesPlayed: number;
   goalMinutes: number[];
+  assistMinutes: number[];
   yellowMinutes: number[];
   redMinutes: number[];
+  isMotm: boolean;
 }
 
 export interface PlayerTournamentHistory {
@@ -347,8 +349,10 @@ export interface PlayerTournamentHistory {
   matchesPlayed: number;
   totalMinutes: number;
   totalGoals: number;
+  totalAssists: number;
   totalYellow: number;
   totalRed: number;
+  motmCount: number;
   matchHistory: PlayerMatchHistoryItem[];
 }
 
@@ -366,8 +370,10 @@ export function getPlayerTournamentHistory(
   let matchesPlayed = 0;
   let totalMinutes = 0;
   let totalGoals = 0;
+  let totalAssists = 0;
   let totalYellow = 0;
   let totalRed = 0;
+  let motmCount = 0;
   const matchHistory: PlayerMatchHistoryItem[] = [];
 
   for (const def of state.bracket) {
@@ -402,8 +408,12 @@ export function getPlayerTournamentHistory(
       (e) => e.teamId === teamId && e.playerId === playerId
     );
     const goalMinutes = teamEvents.filter((e) => e.type === 'goal').map((e) => e.minute);
+    const assistMinutes = (rec.events ?? [])
+      .filter((e) => e.teamId === teamId && e.type === 'goal' && e.assistPlayerId === playerId)
+      .map((e) => e.minute);
     const yellowMinutes = teamEvents.filter((e) => e.type === 'yellow').map((e) => e.minute);
     const redMinutes = teamEvents.filter((e) => e.type === 'red').map((e) => e.minute);
+    const isMotm = Boolean(rec.motm && rec.motm.teamId === teamId && rec.motm.playerId === playerId);
 
     const playedInMatch =
       st.status === 'playing' || st.status === 'subbed_out' || st.status === 'red';
@@ -413,8 +423,10 @@ export function getPlayerTournamentHistory(
 
     totalMinutes += st.minutesPlayed;
     totalGoals += goalMinutes.length;
+    totalAssists += assistMinutes.length;
     totalYellow += yellowMinutes.length;
     totalRed += redMinutes.length;
+    if (isMotm) motmCount += 1;
 
     const statusLabel =
       st.status === 'playing'
@@ -435,8 +447,10 @@ export function getPlayerTournamentHistory(
       statusLabel,
       minutesPlayed: st.minutesPlayed,
       goalMinutes,
+      assistMinutes,
       yellowMinutes,
       redMinutes,
+      isMotm,
     });
   }
 
@@ -446,8 +460,10 @@ export function getPlayerTournamentHistory(
     matchesPlayed,
     totalMinutes,
     totalGoals,
+    totalAssists,
     totalYellow,
     totalRed,
+    motmCount,
     matchHistory,
   };
 }

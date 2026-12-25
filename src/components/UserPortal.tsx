@@ -4,8 +4,10 @@ import {
   Check,
   Copy,
   ExternalLink,
+  KeyRound,
   LogIn,
   LogOut,
+  Pencil,
   Plus,
   Settings,
   Trash2,
@@ -64,6 +66,20 @@ export default function UserPortal({
   const [loadingList, setLoadingList] = useState(false);
   const [showCreate, setShowCreate] = useState(false);
   const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
+
+  // Profile Edit & Password Change
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [profileName, setProfileName] = useState('');
+  const [profileBusy, setProfileBusy] = useState(false);
+  const [profileMsg, setProfileMsg] = useState<string | null>(null);
+  const [profileErr, setProfileErr] = useState<string | null>(null);
+
+  const [changingPassword, setChangingPassword] = useState(false);
+  const [currentPass, setCurrentPass] = useState('');
+  const [newPass, setNewPass] = useState('');
+  const [passBusy, setPassBusy] = useState(false);
+  const [passMsg, setPassMsg] = useState<string | null>(null);
+  const [passErr, setPassErr] = useState<string | null>(null);
 
   // Create tournament form
   const [title, setTitle] = useState('');
@@ -413,38 +429,222 @@ export default function UserPortal({
 
       <main className="max-w-5xl mx-auto px-4 pt-6 space-y-6">
         {/* User Profile Card */}
-        <section className="rounded-3xl border border-white/12 bg-gradient-to-br from-[#101836]/95 to-[#0b1024]/95 p-5 sm:p-6 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-5">
-          <div className="flex items-center gap-4 min-w-0">
-            <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br from-[#7c5cff] via-[#ff4fa3] to-[#ffcf4a] p-[2px] shrink-0">
-              <div className="w-full h-full rounded-[14px] bg-[#0b1128] grid place-items-center text-xl sm:text-2xl font-extrabold text-white">
-                {user.name.trim().charAt(0).toUpperCase() || 'U'}
+        <section className="rounded-3xl border border-white/12 bg-gradient-to-br from-[#101836]/95 to-[#0b1024]/95 p-5 sm:p-6 shadow-xl space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+            <div className="flex items-center gap-4 min-w-0">
+              <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br from-[#7c5cff] via-[#ff4fa3] to-[#ffcf4a] p-[2px] shrink-0">
+                <div className="w-full h-full rounded-[14px] bg-[#0b1128] grid place-items-center text-xl sm:text-2xl font-extrabold text-white">
+                  {user.name.trim().charAt(0).toUpperCase() || 'U'}
+                </div>
+              </div>
+              <div className="min-w-0 space-y-1">
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-[11px] font-semibold text-emerald-300">
+                  সক্রিয় অর্গানাইজার প্রোফাইল
+                </div>
+                <h2 className="font-bangla-display text-xl sm:text-2xl font-bold text-white truncate">
+                  {user.name}
+                </h2>
+                <p className="text-xs text-[#8d97c4] truncate">{user.email}</p>
               </div>
             </div>
-            <div className="min-w-0 space-y-1">
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-[11px] font-semibold text-emerald-300">
-                সক্রিয় অর্গানাইজার প্রোফাইল
+
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              <div className="rounded-2xl bg-white/[0.05] border border-white/10 px-4 py-2 text-center min-w-[84px]">
+                <div className="text-lg font-extrabold text-[#ffcf4a] tabular-nums">
+                  {toBn(myTournaments.length)}
+                </div>
+                <div className="text-[11px] text-[#8d97c4]">টুর্নামেন্ট</div>
               </div>
-              <h2 className="font-bangla-display text-xl sm:text-2xl font-bold text-white truncate">
-                {user.name}
-              </h2>
-              <p className="text-xs text-[#8d97c4] truncate">{user.email}</p>
+              <div className="rounded-2xl bg-white/[0.05] border border-white/10 px-4 py-2 text-center min-w-[84px]">
+                <div className="text-lg font-extrabold text-cyan-300 tabular-nums">
+                  {toBn(myTournaments.reduce((sum, t) => sum + t.teamCount, 0))}
+                </div>
+                <div className="text-[11px] text-[#8d97c4]">মোট দল</div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setProfileName(user.name);
+                  setProfileErr(null);
+                  setProfileMsg(null);
+                  setEditingProfile((v) => !v);
+                  setChangingPassword(false);
+                }}
+                className="min-h-[38px] px-3 rounded-xl border border-white/15 bg-white/[0.05] text-xs font-medium text-white hover:bg-white/10 inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Pencil className="w-3.5 h-3.5 text-cyan-300" />
+                প্রোফাইল এডিট
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setCurrentPass('');
+                  setNewPass('');
+                  setPassErr(null);
+                  setPassMsg(null);
+                  setChangingPassword((v) => !v);
+                  setEditingProfile(false);
+                }}
+                className="min-h-[38px] px-3 rounded-xl border border-white/15 bg-white/[0.05] text-xs font-medium text-white hover:bg-white/10 inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <KeyRound className="w-3.5 h-3.5 text-[#ffcf4a]" />
+                পাসওয়ার্ড পরিবর্তন
+              </button>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 shrink-0">
-            <div className="rounded-2xl bg-white/[0.05] border border-white/10 px-4 py-2.5 text-center min-w-[96px]">
-              <div className="text-lg font-extrabold text-[#ffcf4a] tabular-nums">
-                {toBn(myTournaments.length)}
-              </div>
-              <div className="text-[11px] text-[#8d97c4]">টুর্নামেন্ট</div>
+          {(profileMsg || passMsg) && (
+            <div className="rounded-xl bg-emerald-500/15 border border-emerald-400/30 px-3.5 py-2 text-xs text-emerald-200">
+              {profileMsg || passMsg}
             </div>
-            <div className="rounded-2xl bg-white/[0.05] border border-white/10 px-4 py-2.5 text-center min-w-[96px]">
-              <div className="text-lg font-extrabold text-cyan-300 tabular-nums">
-                {toBn(myTournaments.reduce((sum, t) => sum + t.teamCount, 0))}
+          )}
+
+          {editingProfile && (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!token) return;
+                setProfileBusy(true);
+                setProfileErr(null);
+                setProfileMsg(null);
+                try {
+                  const res = await fetch('/api/auth/profile', {
+                    method: 'PUT',
+                    headers: {
+                      'Content-Type': 'application/json',
+                      Authorization: `Bearer ${token}`,
+                    },
+                    body: JSON.stringify({ name: profileName }),
+                  });
+                  const data = await res.json();
+                  if (!res.ok) {
+                    setProfileErr(data?.error || 'আপডেট করা যায়নি।');
+                    return;
+                  }
+                  setUser(data.user);
+                  setToken(data.token);
+                  setStoredUserToken(data.token);
+                  setEditingProfile(false);
+                  setProfileMsg('প্রোফাইলের নাম সফলভাবে আপডেট হয়েছে।');
+                } catch {
+                  setProfileErr('নেটওয়ার্ক সমস্যা।');
+                } finally {
+                  setProfileBusy(false);
+                }
+              }}
+              className="pt-3 border-t border-white/10 flex flex-wrap items-end gap-3"
+            >
+              <div className="flex-1 min-w-[200px]">
+                <label className="block text-[11px] text-[#8d97c4] mb-1">আপনার নাম</label>
+                <input
+                  type="text"
+                  required
+                  minLength={2}
+                  maxLength={80}
+                  value={profileName}
+                  onChange={(e) => setProfileName(e.target.value)}
+                  className="w-full min-h-[40px] rounded-xl bg-white/[0.05] border border-white/15 px-3 text-sm text-white focus:outline-none focus:border-cyan-400"
+                />
               </div>
-              <div className="text-[11px] text-[#8d97c4]">মোট দল</div>
-            </div>
-          </div>
+              <button
+                type="submit"
+                disabled={profileBusy}
+                className="min-h-[40px] px-4 rounded-xl text-xs font-semibold bg-cyan-400 text-slate-950 cursor-pointer disabled:opacity-50"
+              >
+                {profileBusy ? 'সেভ হচ্ছে...' : 'সেভ করুন'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setEditingProfile(false)}
+                className="min-h-[40px] px-3 rounded-xl text-xs border border-white/15 text-slate-300 cursor-pointer"
+              >
+                বাতিল
+              </button>
+              {profileErr && (
+                <div className="w-full text-xs text-rose-300">{profileErr}</div>
+              )}
+            </form>
+          )}
+
+          {changingPassword && (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!token) return;
+                setPassBusy(true);
+                setPassErr(null);
+                setPassMsg(null);
+                try {
+                  const res = await fetch('/api/auth/change-password', {
+                    method: 'POST',
+                    headers: {
+                      'Content-Type': 'application/json',
+                      Authorization: `Bearer ${token}`,
+                    },
+                    body: JSON.stringify({
+                      currentPassword: currentPass,
+                      newPassword: newPass,
+                    }),
+                  });
+                  const data = await res.json();
+                  if (!res.ok) {
+                    setPassErr(data?.error || 'পাসওয়ার্ড পরিবর্তন করা যায়নি।');
+                    return;
+                  }
+                  setChangingPassword(false);
+                  setCurrentPass('');
+                  setNewPass('');
+                  setPassMsg('পাসওয়ার্ড সফলভাবে পরিবর্তন হয়েছে।');
+                } catch {
+                  setPassErr('নেটওয়ার্ক সমস্যা।');
+                } finally {
+                  setPassBusy(false);
+                }
+              }}
+              className="pt-3 border-t border-white/10 grid grid-cols-1 sm:grid-cols-3 items-end gap-3"
+            >
+              <div>
+                <label className="block text-[11px] text-[#8d97c4] mb-1">বর্তমান পাসওয়ার্ড</label>
+                <input
+                  type="password"
+                  required
+                  value={currentPass}
+                  onChange={(e) => setCurrentPass(e.target.value)}
+                  className="w-full min-h-[40px] rounded-xl bg-white/[0.05] border border-white/15 px-3 text-sm text-white focus:outline-none focus:border-cyan-400"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] text-[#8d97c4] mb-1">নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)</label>
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={newPass}
+                  onChange={(e) => setNewPass(e.target.value)}
+                  className="w-full min-h-[40px] rounded-xl bg-white/[0.05] border border-white/15 px-3 text-sm text-white focus:outline-none focus:border-cyan-400"
+                />
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="submit"
+                  disabled={passBusy}
+                  className="min-h-[40px] px-4 rounded-xl text-xs font-semibold bg-[#ffcf4a] text-slate-950 cursor-pointer disabled:opacity-50"
+                >
+                  {passBusy ? 'পরিবর্তন হচ্ছে...' : 'পরিবর্তন করুন'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setChangingPassword(false)}
+                  className="min-h-[40px] px-3 rounded-xl text-xs border border-white/15 text-slate-300 cursor-pointer"
+                >
+                  বাতিল
+                </button>
+              </div>
+              {passErr && (
+                <div className="sm:col-span-3 text-xs text-rose-300">{passErr}</div>
+              )}
+            </form>
+          )}
         </section>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -599,9 +799,16 @@ export default function UserPortal({
               >
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-[#ffcf4a]">
-                      {toBn(t.teamCount)} দল
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-semibold text-[#ffcf4a]">
+                        {toBn(t.teamCount)} দল
+                      </span>
+                      {t.ownerId !== user.id && (
+                        <span className="px-2 py-0.5 rounded-full bg-violet-500/20 border border-violet-400/30 text-[10px] font-semibold text-violet-200">
+                          কো-অর্গানাইজার
+                        </span>
+                      )}
+                    </div>
                     <button
                       type="button"
                       onClick={() => {
@@ -646,14 +853,16 @@ export default function UserPortal({
                     <ExternalLink className="w-3.5 h-3.5" />
                     পাবলিক ভিউ
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(t.slug)}
-                    className="ml-auto min-h-[38px] px-3 rounded-xl text-xs text-rose-300 border border-rose-400/20 hover:bg-rose-500/10 inline-flex items-center gap-1 cursor-pointer"
-                    title="মুছে ফেলুন"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+                  {t.ownerId === user.id && (
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(t.slug)}
+                      className="ml-auto min-h-[38px] px-3 rounded-xl text-xs text-rose-300 border border-rose-400/20 hover:bg-rose-500/10 inline-flex items-center gap-1 cursor-pointer"
+                      title="মুছে ফেলুন"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
                 </div>
               </div>
             ))}

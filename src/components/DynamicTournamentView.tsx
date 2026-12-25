@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowLeft, Clock, GitBranch, LayoutGrid, Trophy, Users, X } from 'lucide-react';
+import { ArrowLeft, Clock, GitBranch, LayoutGrid, Trophy, Users, Volume2, VolumeX, X } from 'lucide-react';
 import type {
   DynamicMatchDef,
   DynamicTournamentState,
@@ -32,6 +32,50 @@ interface CelebrationEvent {
   scoreB: number;
   penA?: number | null;
   penB?: number | null;
+}
+
+const CONFETTI_PIECES = Array.from({ length: 24 }, (_, i) => ({
+  id: i,
+  left: `${(i * 4.2 + (i % 3) * 2) % 98}%`,
+  delay: (i % 6) * 0.08,
+  duration: 2.2 + (i % 5) * 0.35,
+  color: ['#ffcf4a', '#22d3ee', '#ff4fa3', '#b6ff3b', '#7c5cff'][i % 5],
+  rotate: (i % 2 === 0 ? 1 : -1) * (140 + (i % 4) * 60),
+}));
+
+function playCelebrationSound(kind: 'goal' | 'win', isFinal: boolean): void {
+  try {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const now = ctx.currentTime;
+    const notes =
+      kind === 'win'
+        ? isFinal
+          ? [523.25, 659.25, 783.99, 1046.5]
+          : [440, 554.37, 659.25, 880]
+        : [523.25, 659.25, 783.99];
+    notes.forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, now + idx * 0.09);
+      gain.gain.setValueAtTime(0.001, now + idx * 0.09);
+      gain.gain.exponentialRampToValueAtTime(0.14, now + idx * 0.09 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.09 + 0.35);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + idx * 0.09);
+      osc.stop(now + idx * 0.09 + 0.38);
+    });
+    window.setTimeout(() => {
+      ctx.close().catch(() => {});
+    }, 1200);
+  } catch {
+    // Ignore audio errors when autoplay is blocked
+  }
 }
 
 function TeamBadge({ team }: { team: TeamInfo | null }) {
@@ -318,6 +362,13 @@ export default function DynamicTournamentView({
     return () => window.clearInterval(t);
   }, []);
   const lastUpdatedAtRef = useRef<string | null>(null);
+  const [soundMuted, setSoundMuted] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('khelalive_sound_muted') === '1';
+    } catch {
+      return false;
+    }
+  });
   const bracketWrapRef = useRef<HTMLDivElement>(null);
   const bracketContentRef = useRef<HTMLDivElement>(null);
   const [containerWidth, setContainerWidth] = useState<number>(() =>
@@ -478,6 +529,9 @@ export default function DynamicTournamentView({
 
   useEffect(() => {
     if (!celebration) return;
+    if (!soundMuted) {
+      playCelebrationSound(celebration.kind, celebration.isFinal);
+    }
     const timer = window.setTimeout(() => setCelebration(null), 4500);
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setCelebration(null);
@@ -487,7 +541,7 @@ export default function DynamicTournamentView({
       window.clearTimeout(timer);
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [celebration]);
+  }, [celebration, soundMuted]);
 
   const rounds = useMemo(() => {
     if (!state) return [];
@@ -563,6 +617,29 @@ export default function DynamicTournamentView({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setSoundMuted((prev) => {
+                  const next = !prev;
+                  try {
+                    localStorage.setItem('khelalive_sound_muted', next ? '1' : '0');
+                  } catch {
+                    // ignore
+                  }
+                  return next;
+                });
+              }}
+              title={soundMuted ? 'সাউন্ড চালু করুন' : 'সাউন্ড মিউট করুন'}
+              className="min-h-[36px] px-2.5 rounded-xl border border-white/15 bg-white/[0.06] text-xs font-medium text-white hover:bg-white/10 cursor-pointer inline-flex items-center gap-1"
+            >
+              {soundMuted ? (
+                <VolumeX className="w-3.5 h-3.5 text-rose-300" />
+              ) : (
+                <Volume2 className="w-3.5 h-3.5 text-cyan-300" />
+              )}
+              <span className="hidden sm:inline">{soundMuted ? 'মিউট' : 'সাউন্ড'}</span>
+            </button>
             <button
               type="button"
               onClick={() => onNavigate('/dashboard')}
@@ -1197,6 +1274,36 @@ export default function DynamicTournamentView({
                 })()
               ) : (
                 <div className="space-y-4">
+                  {/* Man of the Match Badge */}
+                  {rec?.motm && (() => {
+                    const mTeam = state.teams[rec.motm.teamId];
+                    const mPlayer = mTeam?.players?.find((x) => x.id === rec.motm?.playerId);
+                    if (!mTeam || !mPlayer) return null;
+                    return (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSelectedPlayer({ teamId: mTeam.id, playerId: mPlayer.id })
+                        }
+                        className="w-full rounded-2xl border border-[#ffcf4a]/40 bg-gradient-to-r from-[#ffcf4a]/15 via-amber-500/10 to-transparent px-4 py-3 flex items-center justify-between gap-3 text-left hover:border-[#ffcf4a]/70 cursor-pointer transition-colors"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className="text-lg">⭐</span>
+                          <div className="min-w-0">
+                            <div className="text-[10px] font-bold uppercase tracking-wider text-[#ffcf4a]">
+                              ম্যান অব দ্য ম্যাচ
+                            </div>
+                            <div className="text-xs sm:text-sm font-bold text-white truncate">
+                              #{toBn(mPlayer.jerseyNo)} {mPlayer.name}{' '}
+                              <span className="text-[#8d97c4] font-normal">({mTeam.name})</span>
+                            </div>
+                          </div>
+                        </div>
+                        <span className="text-[11px] text-cyan-300 shrink-0">প্রোফাইল →</span>
+                      </button>
+                    );
+                  })()}
+
                   {/* Timeline & Player Minutes */}
                   {(rec?.events ?? []).length > 0 && (
                     <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-3.5 space-y-2">
@@ -1207,6 +1314,9 @@ export default function DynamicTournamentView({
                           const p = t?.players?.find((x) => x.id === ev.playerId);
                           const pIn = ev.inPlayerId
                             ? t?.players?.find((x) => x.id === ev.inPlayerId)
+                            : undefined;
+                          const pAssist = ev.assistPlayerId
+                            ? t?.players?.find((x) => x.id === ev.assistPlayerId)
                             : undefined;
                           const icon =
                             ev.type === 'goal'
@@ -1227,6 +1337,11 @@ export default function DynamicTournamentView({
                                 {ev.type === 'sub'
                                   ? `আউট: #${p?.jerseyNo ?? ''} ${p?.name ?? ''} → ইন: #${pIn?.jerseyNo ?? ''} ${pIn?.name ?? ''}`
                                   : `#${p?.jerseyNo ?? ''} ${p?.name ?? ''}`}
+                                {pAssist ? (
+                                  <span className="text-emerald-300 ml-1">
+                                    (অ্যাসিস্ট: #{pAssist.jerseyNo} {pAssist.name})
+                                  </span>
+                                ) : null}
                               </span>
                             </div>
                           );
@@ -1338,11 +1453,13 @@ export default function DynamicTournamentView({
               </div>
 
               {/* Career Summary Stats */}
-              <div className="grid grid-cols-5 gap-2 text-center">
+              <div className="grid grid-cols-4 sm:grid-cols-7 gap-2 text-center">
                 {[
                   { label: 'ম্যাচ', val: toBn(hist.matchesPlayed), color: 'text-white' },
                   { label: 'মিনিট', val: `${toBn(hist.totalMinutes)}'`, color: 'text-cyan-300' },
                   { label: 'গোল', val: toBn(hist.totalGoals), color: 'text-[#ffcf4a]' },
+                  { label: 'অ্যাসিস্ট', val: toBn(hist.totalAssists), color: 'text-emerald-300' },
+                  { label: 'MOTM', val: toBn(hist.motmCount), color: 'text-amber-200' },
                   { label: 'হলুদ', val: toBn(hist.totalYellow), color: 'text-amber-300' },
                   { label: 'লাল', val: toBn(hist.totalRed), color: 'text-rose-400' },
                 ].map((s) => (
@@ -1386,9 +1503,17 @@ export default function DynamicTournamentView({
                             {m.minutesPlayed > 0 ? ` · ${toBn(m.minutesPlayed)}' খেলেছে` : ''}
                           </span>
                           <span className="flex items-center gap-2">
+                            {m.isMotm && (
+                              <span className="text-amber-200 font-semibold">⭐ MOTM</span>
+                            )}
                             {m.goalMinutes.length > 0 && (
                               <span className="text-[#ffcf4a]">
                                 ⚽ {m.goalMinutes.map((g) => `${toBn(g)}'`).join(', ')}
+                              </span>
+                            )}
+                            {m.assistMinutes.length > 0 && (
+                              <span className="text-emerald-300">
+                                🎯 {m.assistMinutes.map((a) => `${toBn(a)}'`).join(', ')}
                               </span>
                             )}
                             {m.yellowMinutes.length > 0 && (
@@ -1440,6 +1565,18 @@ export default function DynamicTournamentView({
               onClick={(e) => e.stopPropagation()}
               className="relative w-full max-w-xl overflow-hidden rounded-3xl border border-white/20 bg-[#0b1128]/95 px-6 py-8 sm:px-10 sm:py-10 text-center shadow-[0_30px_90px_rgba(0,0,0,0.75)] cursor-default"
             >
+              <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+                {CONFETTI_PIECES.map((c) => (
+                  <motion.span
+                    key={c.id}
+                    initial={{ y: -20, opacity: 1, rotate: 0 }}
+                    animate={{ y: 420, opacity: 0, rotate: c.rotate }}
+                    transition={{ duration: c.duration, delay: c.delay, ease: 'easeOut' }}
+                    style={{ left: c.left, backgroundColor: c.color }}
+                    className="absolute top-0 w-2.5 h-3.5 rounded-sm"
+                  />
+                ))}
+              </div>
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute -inset-12 opacity-45 blur-3xl"

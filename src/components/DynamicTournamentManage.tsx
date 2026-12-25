@@ -104,6 +104,7 @@ function DynamicMatchAdminCard({
   onAddEvent,
   onRemoveEvent,
   onSaveLineup,
+  onSetMotm,
 }: {
   def: DynamicMatchDef;
   state: DynamicTournamentState;
@@ -137,12 +138,17 @@ function DynamicMatchAdminCard({
       minute: number;
       playerId: string;
       inPlayerId?: string;
+      assistPlayerId?: string;
     }
   ) => Promise<void>;
   onRemoveEvent: (no: number, eventId: string) => Promise<void>;
   onSaveLineup: (
     no: number,
     lineup: { lineupA?: string[]; lineupB?: string[] }
+  ) => Promise<void>;
+  onSetMotm: (
+    no: number,
+    motm: { teamId: string; playerId: string } | null
   ) => Promise<void>;
 }) {
   const [teamAId, teamBId] = resolveDynamicMatchTeams(def.matchNo, state.bracket, state.matches);
@@ -174,6 +180,7 @@ function DynamicMatchAdminCard({
   const [evInPlayerId, setEvInPlayerId] = useState<string>('');
   const [evCardType, setEvCardType] = useState<'yellow' | 'red'>('yellow');
   const [evMinute, setEvMinute] = useState<string>('1');
+  const [evAssistPlayerId, setEvAssistPlayerId] = useState<string>('');
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   useEffect(() => {
@@ -782,6 +789,7 @@ function DynamicMatchAdminCard({
                             setEvTeamId(e.target.value);
                             setEvPlayerId('');
                             setEvInPlayerId('');
+                            setEvAssistPlayerId('');
                           }}
                           className="min-h-[38px] rounded-lg bg-[#0a0f25] border border-white/15 px-2.5 text-xs text-white"
                         >
@@ -832,6 +840,23 @@ function DynamicMatchAdminCard({
                             ))}
                           </select>
 
+                          {evTab === 'goal' && (
+                            <select
+                              value={evAssistPlayerId}
+                              onChange={(e) => setEvAssistPlayerId(e.target.value)}
+                              className="min-h-[38px] rounded-lg bg-[#0a0f25] border border-white/15 px-2.5 text-xs text-white"
+                            >
+                              <option value="">অ্যাসিস্ট (ঐচ্ছিক)</option>
+                              {players
+                                .filter((p) => p.id !== evPlayerId)
+                                .map((p) => (
+                                  <option key={p.id} value={p.id}>
+                                    #{p.jerseyNo} {p.name}
+                                  </option>
+                                ))}
+                            </select>
+                          )}
+
                           {evTab === 'sub' && (
                             <select
                               value={evInPlayerId}
@@ -867,9 +892,13 @@ function DynamicMatchAdminCard({
                               minute: Math.max(0, Number(evMinute) || 1),
                               playerId: evPlayerId,
                               ...(evTab === 'sub' ? { inPlayerId: evInPlayerId } : {}),
+                              ...(evTab === 'goal' && evAssistPlayerId
+                                ? { assistPlayerId: evAssistPlayerId }
+                                : {}),
                             });
                             setEvPlayerId('');
                             setEvInPlayerId('');
+                            setEvAssistPlayerId('');
                           } finally {
                             setBusy(false);
                           }
@@ -939,6 +968,9 @@ function DynamicMatchAdminCard({
                     const pIn = ev.inPlayerId
                       ? t?.players?.find((x) => x.id === ev.inPlayerId)
                       : undefined;
+                    const pAssist = ev.assistPlayerId
+                      ? t?.players?.find((x) => x.id === ev.assistPlayerId)
+                      : undefined;
                     const icon =
                       ev.type === 'goal'
                         ? '⚽'
@@ -957,6 +989,7 @@ function DynamicMatchAdminCard({
                           {ev.type === 'sub'
                             ? `আউট: #${p?.jerseyNo ?? ''} ${p?.name ?? ''} → ইন: #${pIn?.jerseyNo ?? ''} ${pIn?.name ?? ''}`
                             : `#${p?.jerseyNo ?? ''} ${p?.name ?? ''}`}
+                          {pAssist ? ` (অ্যাসিস্ট: #${pAssist.jerseyNo} ${pAssist.name})` : ''}
                         </span>
                         <button
                           type="button"
@@ -968,6 +1001,43 @@ function DynamicMatchAdminCard({
                       </div>
                     );
                   })}
+                </div>
+              )}
+
+              {/* Optional Man of the Match (MOTM) selector */}
+              {((teamA.players ?? []).length > 0 || (teamB.players ?? []).length > 0) && (
+                <div className="pt-2 border-t border-white/10 flex flex-wrap items-center gap-2">
+                  <span className="text-[11px] font-semibold text-[#ffcf4a] shrink-0">
+                    ⭐ ম্যান অব দ্য ম্যাচ (ঐচ্ছিক):
+                  </span>
+                  <select
+                    value={rec?.motm ? `${rec.motm.teamId}:${rec.motm.playerId}` : ''}
+                    disabled={busy || !rec}
+                    onChange={async (e) => {
+                      const val = e.target.value;
+                      setBusy(true);
+                      try {
+                        if (!val) {
+                          await onSetMotm(def.matchNo, null);
+                        } else {
+                          const [tId, pId] = val.split(':');
+                          await onSetMotm(def.matchNo, { teamId: tId, playerId: pId });
+                        }
+                      } finally {
+                        setBusy(false);
+                      }
+                    }}
+                    className="flex-1 min-w-[180px] min-h-[36px] rounded-lg bg-[#0a0f25] border border-white/15 px-2.5 text-xs text-white"
+                  >
+                    <option value="">নির্বাচন করা হয়নি</option>
+                    {[teamA, teamB].map((t) =>
+                      (t.players ?? []).map((p) => (
+                        <option key={`${t.id}:${p.id}`} value={`${t.id}:${p.id}`}>
+                          [{t.short}] #{p.jerseyNo} {p.name}
+                        </option>
+                      ))
+                    )}
+                  </select>
                 </div>
               )}
             </div>
@@ -1368,6 +1438,8 @@ export default function DynamicTournamentManage({
   const bannerRef = useRef<HTMLInputElement>(null);
   const trophyRef = useRef<HTMLInputElement>(null);
   const logoRef = useRef<HTMLInputElement>(null);
+  const [modEmail, setModEmail] = useState('');
+  const [modBusy, setModBusy] = useState(false);
 
   const showToast = useCallback((type: 'ok' | 'err', text: string) => {
     setToast({ type, text });
@@ -1678,6 +1750,21 @@ export default function DynamicTournamentManage({
                       { method: 'PUT', body: JSON.stringify(lineup) }
                     );
                     setState(updated);
+                  } catch (err) {
+                    showToast('err', err instanceof Error ? err.message : 'সেভ হয়নি');
+                  }
+                }}
+                onSetMotm={async (no, motm) => {
+                  try {
+                    const updated = await apiCall(
+                      `/api/tournaments/${state.slug}/matches/${no}/motm`,
+                      {
+                        method: 'PUT',
+                        body: JSON.stringify(motm ?? { teamId: '', playerId: '' }),
+                      }
+                    );
+                    setState(updated);
+                    showToast('ok', motm ? 'ম্যান অব দ্য ম্যাচ সেভ হয়েছে' : 'ম্যান অব দ্য ম্যাচ সরানো হয়েছে');
                   } catch (err) {
                     showToast('err', err instanceof Error ? err.message : 'সেভ হয়নি');
                   }
@@ -2049,6 +2136,92 @@ export default function DynamicTournamentManage({
                   </div>
                 </div>
               ))}
+            </div>
+
+            {/* Co-organizers / Moderators */}
+            <div className="rounded-2xl bg-[#0e142d]/90 border border-white/10 p-5 space-y-4">
+              <div>
+                <h3 className="text-sm font-bold text-white">কো-অর্গানাইজার / মডারেটর</h3>
+                <p className="text-xs text-[#8d97c4]">
+                  অন্য কোনো রেজিস্টার্ড ইউজারের ইমেইল যোগ করলে তিনিও এই টুর্নামেন্টের স্কোর, ম্যাচ ও দল পরিচালনা করতে পারবেন (শুধুমাত্র মূল মালিক টুর্নামেন্ট মুছতে বা মডারেটর সরাতে পারবেন)।
+                </p>
+              </div>
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (!modEmail.trim()) return;
+                  setModBusy(true);
+                  try {
+                    const updated = await apiCall(
+                      `/api/tournaments/${state.slug}/moderators`,
+                      {
+                        method: 'POST',
+                        body: JSON.stringify({ email: modEmail.trim() }),
+                      }
+                    );
+                    setState(updated);
+                    setModEmail('');
+                    showToast('ok', 'কো-অর্গানাইজার যুক্ত হয়েছে');
+                  } catch (err) {
+                    showToast('err', err instanceof Error ? err.message : 'যোগ করা যায়নি');
+                  } finally {
+                    setModBusy(false);
+                  }
+                }}
+                className="flex flex-wrap items-center gap-2"
+              >
+                <input
+                  type="email"
+                  required
+                  value={modEmail}
+                  onChange={(e) => setModEmail(e.target.value)}
+                  placeholder="রেজিস্টার্ড ইউজারের ইমেইল লিখুন"
+                  className="flex-1 min-w-[220px] min-h-[40px] rounded-xl bg-white/[0.06] border border-white/15 px-3 text-sm text-white focus:outline-none focus:border-cyan-400"
+                />
+                <button
+                  type="submit"
+                  disabled={modBusy}
+                  className="min-h-[40px] px-4 rounded-xl text-xs font-semibold bg-cyan-400 text-slate-950 cursor-pointer disabled:opacity-50"
+                >
+                  {modBusy ? 'যোগ হচ্ছে...' : 'মডারেটর যোগ করুন'}
+                </button>
+              </form>
+
+              {(state.moderators ?? []).length > 0 ? (
+                <div className="space-y-2">
+                  {(state.moderators ?? []).map((mod) => (
+                    <div
+                      key={mod.id}
+                      className="flex items-center justify-between gap-2 rounded-xl bg-white/[0.04] border border-white/10 px-3.5 py-2.5 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-semibold text-white truncate">{mod.name}</div>
+                        <div className="text-[11px] text-[#8d97c4] truncate">{mod.email}</div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            const updated = await apiCall(
+                              `/api/tournaments/${state.slug}/moderators/${mod.id}`,
+                              { method: 'DELETE' }
+                            );
+                            setState(updated);
+                            showToast('ok', 'মডারেটর সরানো হয়েছে');
+                          } catch (err) {
+                            showToast('err', err instanceof Error ? err.message : 'সরানো যায়নি');
+                          }
+                        }}
+                        className="px-2.5 py-1.5 rounded-lg text-rose-300 border border-rose-400/20 hover:bg-rose-500/10 cursor-pointer shrink-0"
+                      >
+                        সরান
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-xs text-[#8d97c4]">কোনো কো-অর্গানাইজার যুক্ত নেই।</div>
+              )}
             </div>
           </div>
         )}

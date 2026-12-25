@@ -249,7 +249,7 @@ export async function listTournaments(ownerId?: string): Promise<DynamicTourname
   const query = ownerId
     ? `SELECT t.id, t.slug, t.owner_id, u.name AS owner_name, t.title, t.subtitle, t.venue, t.team_count, t.state, t.created_at, t.updated_at
        FROM tournaments t JOIN users u ON u.id = t.owner_id
-       WHERE t.owner_id = $1
+       WHERE (t.owner_id = $1 OR t.state->'moderators' @> jsonb_build_array(jsonb_build_object('id', $1::text)))
        ORDER BY t.updated_at DESC LIMIT 50`
     : `SELECT t.id, t.slug, t.owner_id, u.name AS owner_name, t.title, t.subtitle, t.venue, t.team_count, t.state, t.created_at, t.updated_at
        FROM tournaments t JOIN users u ON u.id = t.owner_id
@@ -335,6 +335,11 @@ async function saveDynamicTournament(
   return state;
 }
 
+export function canManageTournament(state: DynamicTournamentState, userId: string): boolean {
+  if (state.ownerId === userId) return true;
+  return (state.moderators ?? []).some((m) => m.id === userId);
+}
+
 export async function updateDynamicMatch(
   slug: string,
   userId: string,
@@ -343,7 +348,7 @@ export async function updateDynamicMatch(
 ): Promise<{ ok: true; tournament: DynamicTournamentState } | { ok: false; error: string }> {
   const state = await getDynamicTournamentBySlug(slug);
   if (!state) return { ok: false, error: 'টুর্নামেন্ট পাওয়া যায়নি।' };
-  if (state.ownerId !== userId) {
+  if (!canManageTournament(state, userId)) {
     return { ok: false, error: 'আপনার এই টুর্নামেন্ট এডিট করার অনুমতি নেই।' };
   }
   const def = state.bracket.find((b) => b.matchNo === matchNo);
@@ -406,6 +411,7 @@ export async function updateDynamicMatch(
       lineupA: prevRec?.lineupA,
       lineupB: prevRec?.lineupB,
       events: prevRec?.events ?? [],
+      motm: prevRec?.motm ?? null,
     };
   }
 
@@ -430,7 +436,7 @@ export async function updateDynamicTeam(
 ): Promise<{ ok: true; tournament: DynamicTournamentState } | { ok: false; error: string }> {
   const state = await getDynamicTournamentBySlug(slug);
   if (!state) return { ok: false, error: 'টুর্নামেন্ট পাওয়া যায়নি।' };
-  if (state.ownerId !== userId) {
+  if (!canManageTournament(state, userId)) {
     return { ok: false, error: 'আপনার এই টুর্নামেন্ট এডিট করার অনুমতি নেই।' };
   }
   const team = state.teams[teamId];
@@ -465,7 +471,7 @@ export async function setDynamicTeamLogo(
 ): Promise<{ ok: true; tournament: DynamicTournamentState } | { ok: false; error: string }> {
   const state = await getDynamicTournamentBySlug(slug);
   if (!state) return { ok: false, error: 'টুর্নামেন্ট পাওয়া যায়নি।' };
-  if (state.ownerId !== userId) {
+  if (!canManageTournament(state, userId)) {
     return { ok: false, error: 'আপনার এই টুর্নামেন্ট এডিট করার অনুমতি নেই।' };
   }
   const team = state.teams[teamId];
@@ -497,7 +503,7 @@ export async function updateDynamicSettings(
 ): Promise<{ ok: true; tournament: DynamicTournamentState } | { ok: false; error: string }> {
   const state = await getDynamicTournamentBySlug(slug);
   if (!state) return { ok: false, error: 'টুর্নামেন্ট পাওয়া যায়নি।' };
-  if (state.ownerId !== userId) {
+  if (!canManageTournament(state, userId)) {
     return { ok: false, error: 'আপনার এই টুর্নামেন্ট এডিট করার অনুমতি নেই।' };
   }
 
@@ -576,7 +582,7 @@ export async function setDynamicMedia(
 ): Promise<{ ok: true; tournament: DynamicTournamentState } | { ok: false; error: string }> {
   const state = await getDynamicTournamentBySlug(slug);
   if (!state) return { ok: false, error: 'টুর্নামেন্ট পাওয়া যায়নি।' };
-  if (state.ownerId !== userId) {
+  if (!canManageTournament(state, userId)) {
     return { ok: false, error: 'আপনার এই টুর্নামেন্ট এডিট করার অনুমতি নেই।' };
   }
 
@@ -617,7 +623,7 @@ export async function updateDynamicMatchup(
 ): Promise<{ ok: true; tournament: DynamicTournamentState } | { ok: false; error: string }> {
   const state = await getDynamicTournamentBySlug(slug);
   if (!state) return { ok: false, error: 'টুর্নামেন্ট পাওয়া যায়নি।' };
-  if (state.ownerId !== userId) {
+  if (!canManageTournament(state, userId)) {
     return { ok: false, error: 'আপনার এই টুর্নামেন্ট এডিট করার অনুমতি নেই।' };
   }
   const def = state.bracket.find((b) => b.matchNo === matchNo);
@@ -658,7 +664,7 @@ export async function updateDynamicMatchInfo(
 ): Promise<{ ok: true; tournament: DynamicTournamentState } | { ok: false; error: string }> {
   const state = await getDynamicTournamentBySlug(slug);
   if (!state) return { ok: false, error: 'টুর্নামেন্ট পাওয়া যায়নি।' };
-  if (state.ownerId !== userId) {
+  if (!canManageTournament(state, userId)) {
     return { ok: false, error: 'আপনার এই টুর্নামেন্ট এডিট করার অনুমতি নেই।' };
   }
   const def = state.bracket.find((b) => b.matchNo === matchNo);
@@ -681,7 +687,7 @@ export async function deleteDynamicMatch(
 ): Promise<{ ok: true; tournament: DynamicTournamentState } | { ok: false; error: string }> {
   const state = await getDynamicTournamentBySlug(slug);
   if (!state) return { ok: false, error: 'টুর্নামেন্ট পাওয়া যায়নি।' };
-  if (state.ownerId !== userId) {
+  if (!canManageTournament(state, userId)) {
     return { ok: false, error: 'আপনার এই টুর্নামেন্ট এডিট করার অনুমতি নেই।' };
   }
   const idx = state.bracket.findIndex((b) => b.matchNo === matchNo);
@@ -703,7 +709,7 @@ export async function addDynamicTeamPlayer(
 ): Promise<{ ok: true; tournament: DynamicTournamentState } | { ok: false; error: string }> {
   const state = await getDynamicTournamentBySlug(slug);
   if (!state) return { ok: false, error: 'টুর্নামেন্ট পাওয়া যায়নি।' };
-  if (state.ownerId !== userId) {
+  if (!canManageTournament(state, userId)) {
     return { ok: false, error: 'আপনার এই টুর্নামেন্ট এডিট করার অনুমতি নেই।' };
   }
   const team = state.teams[teamId];
@@ -755,7 +761,7 @@ export async function removeDynamicTeamPlayer(
 ): Promise<{ ok: true; tournament: DynamicTournamentState } | { ok: false; error: string }> {
   const state = await getDynamicTournamentBySlug(slug);
   if (!state) return { ok: false, error: 'টুর্নামেন্ট পাওয়া যায়নি।' };
-  if (state.ownerId !== userId) {
+  if (!canManageTournament(state, userId)) {
     return { ok: false, error: 'আপনার এই টুর্নামেন্ট এডিট করার অনুমতি নেই।' };
   }
   const team = state.teams[teamId];
@@ -773,7 +779,7 @@ export async function startDynamicMatch(
 ): Promise<{ ok: true; tournament: DynamicTournamentState } | { ok: false; error: string }> {
   const state = await getDynamicTournamentBySlug(slug);
   if (!state) return { ok: false, error: 'টুর্নামেন্ট পাওয়া যায়নি।' };
-  if (state.ownerId !== userId) {
+  if (!canManageTournament(state, userId)) {
     return { ok: false, error: 'আপনার এই টুর্নামেন্ট এডিট করার অনুমতি নেই।' };
   }
   const resolved = resolveDynamicMatchTeams(matchNo, state.bracket, state.matches);
@@ -802,6 +808,7 @@ export async function startDynamicMatch(
     lineupA: lineup?.lineupA ?? prev?.lineupA ?? defaultLineupA,
     lineupB: lineup?.lineupB ?? prev?.lineupB ?? defaultLineupB,
     events: prev?.events ?? [],
+    motm: prev?.motm ?? null,
   };
 
   return { ok: true, tournament: await saveDynamicTournament(state) };
@@ -815,7 +822,7 @@ export async function setDynamicMatchLineup(
 ): Promise<{ ok: true; tournament: DynamicTournamentState } | { ok: false; error: string }> {
   const state = await getDynamicTournamentBySlug(slug);
   if (!state) return { ok: false, error: 'টুর্নামেন্ট পাওয়া যায়নি।' };
-  if (state.ownerId !== userId) {
+  if (!canManageTournament(state, userId)) {
     return { ok: false, error: 'আপনার এই টুর্নামেন্ট এডিট করার অনুমতি নেই।' };
   }
   const prev = state.matches[matchNo];
@@ -831,6 +838,7 @@ export async function setDynamicMatchLineup(
     lineupA: Array.isArray(lineup.lineupA) ? lineup.lineupA.slice(0, 20) : prev?.lineupA,
     lineupB: Array.isArray(lineup.lineupB) ? lineup.lineupB.slice(0, 20) : prev?.lineupB,
     events: prev?.events ?? [],
+    motm: prev?.motm ?? null,
   };
   return { ok: true, tournament: await saveDynamicTournament(state) };
 }
@@ -845,11 +853,12 @@ export async function addDynamicMatchEvent(
     minute: number;
     playerId: string;
     inPlayerId?: string;
+    assistPlayerId?: string;
   }
 ): Promise<{ ok: true; tournament: DynamicTournamentState } | { ok: false; error: string }> {
   const state = await getDynamicTournamentBySlug(slug);
   if (!state) return { ok: false, error: 'টুর্নামেন্ট পাওয়া যায়নি।' };
-  if (state.ownerId !== userId) {
+  if (!canManageTournament(state, userId)) {
     return { ok: false, error: 'আপনার এই টুর্নামেন্ট এডিট করার অনুমতি নেই।' };
   }
   const resolved = resolveDynamicMatchTeams(matchNo, state.bracket, state.matches);
@@ -887,6 +896,12 @@ export async function addDynamicMatchEvent(
     minute,
     playerId: input.playerId,
     ...(input.type === 'sub' && input.inPlayerId ? { inPlayerId: input.inPlayerId } : {}),
+    ...(input.type === 'goal' &&
+    input.assistPlayerId &&
+    input.assistPlayerId !== input.playerId &&
+    (team?.players ?? []).some((p) => p.id === input.assistPlayerId)
+      ? { assistPlayerId: input.assistPlayerId }
+      : {}),
   };
 
   state.matches[matchNo] = {
@@ -901,6 +916,7 @@ export async function addDynamicMatchEvent(
     lineupA: prev?.lineupA,
     lineupB: prev?.lineupB,
     events: [...(prev?.events ?? []), newEvent],
+    motm: prev?.motm ?? null,
   };
 
   return { ok: true, tournament: await saveDynamicTournament(state) };
@@ -914,7 +930,7 @@ export async function removeDynamicMatchEvent(
 ): Promise<{ ok: true; tournament: DynamicTournamentState } | { ok: false; error: string }> {
   const state = await getDynamicTournamentBySlug(slug);
   if (!state) return { ok: false, error: 'টুর্নামেন্ট পাওয়া যায়নি।' };
-  if (state.ownerId !== userId) {
+  if (!canManageTournament(state, userId)) {
     return { ok: false, error: 'আপনার এই টুর্নামেন্ট এডিট করার অনুমতি নেই।' };
   }
   const rec = state.matches[matchNo];
@@ -937,7 +953,7 @@ export async function togglePauseDynamicMatch(
 ): Promise<{ ok: true; tournament: DynamicTournamentState } | { ok: false; error: string }> {
   const state = await getDynamicTournamentBySlug(slug);
   if (!state) return { ok: false, error: 'টুর্নামেন্ট পাওয়া যায়নি।' };
-  if (state.ownerId !== userId) {
+  if (!canManageTournament(state, userId)) {
     return { ok: false, error: 'আপনার এই টুর্নামেন্ট এডিট করার অনুমতি নেই।' };
   }
   const prev = state.matches[matchNo];
@@ -976,7 +992,7 @@ export async function updateDynamicTeamPlayer(
 ): Promise<{ ok: true; tournament: DynamicTournamentState } | { ok: false; error: string }> {
   const state = await getDynamicTournamentBySlug(slug);
   if (!state) return { ok: false, error: 'টুর্নামেন্ট পাওয়া যায়নি।' };
-  if (state.ownerId !== userId) {
+  if (!canManageTournament(state, userId)) {
     return { ok: false, error: 'আপনার এই টুর্নামেন্ট এডিট করার অনুমতি নেই।' };
   }
   const team = state.teams[teamId];
@@ -1031,7 +1047,7 @@ export async function setDynamicMatchPeriod(
 ): Promise<{ ok: true; tournament: DynamicTournamentState } | { ok: false; error: string }> {
   const state = await getDynamicTournamentBySlug(slug);
   if (!state) return { ok: false, error: 'টুর্নামেন্ট পাওয়া যায়নি।' };
-  if (state.ownerId !== userId) {
+  if (!canManageTournament(state, userId)) {
     return { ok: false, error: 'আপনার এই টুর্নামেন্ট এডিট করার অনুমতি নেই।' };
   }
   const resolved = resolveDynamicMatchTeams(matchNo, state.bracket, state.matches);
@@ -1054,6 +1070,7 @@ export async function setDynamicMatchPeriod(
     lineupA: prev?.lineupA,
     lineupB: prev?.lineupB,
     events: prev?.events ?? [],
+    motm: prev?.motm ?? null,
   };
 
   if (period === 'HT') {
@@ -1190,4 +1207,128 @@ export async function adminDeleteTournament(
   const res = await db.query('DELETE FROM tournaments WHERE slug = $1', [slug]);
   if (!res.rowCount) return { ok: false, error: 'টুর্নামেন্ট পাওয়া যায়নি।' };
   return { ok: true };
+}
+
+export async function updateUserProfile(
+  userId: string,
+  name: string
+): Promise<{ ok: true; user: UserProfile; token: string } | { ok: false; error: string }> {
+  if (!isDatabaseConfigured()) return { ok: false, error: 'DATABASE_URL সেট করা নেই।' };
+  const cleanName = name.trim();
+  if (cleanName.length < 2) {
+    return { ok: false, error: 'নাম কমপক্ষে ২ অক্ষরের হতে হবে।' };
+  }
+  await ensureDbSchema();
+  const db = getDbPool();
+  const { rows } = await db.query<{ id: string; name: string; email: string }>(
+    'UPDATE users SET name = $1 WHERE id = $2 RETURNING id, name, email',
+    [cleanName.slice(0, 80), userId]
+  );
+  if (!rows[0]) return { ok: false, error: 'ইউজার পাওয়া যায়নি।' };
+  const user: UserProfile = { id: rows[0].id, name: rows[0].name, email: rows[0].email };
+  return { ok: true, user, token: issueUserToken(user) };
+}
+
+export async function changeUserPassword(
+  userId: string,
+  currentPassword: string,
+  newPassword: string
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!isDatabaseConfigured()) return { ok: false, error: 'DATABASE_URL সেট করা নেই।' };
+  if (newPassword.length < 6) {
+    return { ok: false, error: 'নতুন পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।' };
+  }
+  await ensureDbSchema();
+  const db = getDbPool();
+  const { rows } = await db.query<{ id: string; password_hash: string }>(
+    'SELECT id, password_hash FROM users WHERE id = $1',
+    [userId]
+  );
+  if (!rows[0]) return { ok: false, error: 'ইউজার পাওয়া যায়নি।' };
+  if (!verifyScrypt(currentPassword, rows[0].password_hash)) {
+    return { ok: false, error: 'বর্তমান পাসওয়ার্ড সঠিক নয়।' };
+  }
+  await db.query('UPDATE users SET password_hash = $1 WHERE id = $2', [
+    hashPassword(newPassword),
+    userId,
+  ]);
+  return { ok: true };
+}
+
+export async function addTournamentModerator(
+  slug: string,
+  ownerId: string,
+  email: string
+): Promise<{ ok: true; tournament: DynamicTournamentState } | { ok: false; error: string }> {
+  const state = await getDynamicTournamentBySlug(slug);
+  if (!state) return { ok: false, error: 'টুর্নামেন্ট পাওয়া যায়নি।' };
+  if (state.ownerId !== ownerId) {
+    return { ok: false, error: 'শুধুমাত্র টুর্নামেন্টের মূল মালিক মডারেটর যোগ করতে পারবেন।' };
+  }
+  const cleanEmail = email.trim().toLowerCase();
+  if (!cleanEmail) return { ok: false, error: 'ইমেইল লিখুন।' };
+  await ensureDbSchema();
+  const db = getDbPool();
+  const { rows } = await db.query<{ id: string; name: string; email: string }>(
+    'SELECT id, name, email FROM users WHERE email = $1',
+    [cleanEmail]
+  );
+  if (!rows[0]) {
+    return { ok: false, error: 'এই ইমেইলে কোনো রেজিস্টার্ড অ্যাকাউন্ট পাওয়া যায়নি।' };
+  }
+  if (rows[0].id === state.ownerId) {
+    return { ok: false, error: 'আপনি নিজেই এই টুর্নামেন্টের মালিক।' };
+  }
+  const existing = state.moderators ?? [];
+  if (existing.some((m) => m.id === rows[0].id)) {
+    return { ok: false, error: 'এই ইউজার ইতিমধ্যেই মডারেটর হিসেবে যুক্ত আছেন।' };
+  }
+  state.moderators = [...existing, { id: rows[0].id, name: rows[0].name, email: rows[0].email }];
+  return { ok: true, tournament: await saveDynamicTournament(state) };
+}
+
+export async function removeTournamentModerator(
+  slug: string,
+  ownerId: string,
+  modId: string
+): Promise<{ ok: true; tournament: DynamicTournamentState } | { ok: false; error: string }> {
+  const state = await getDynamicTournamentBySlug(slug);
+  if (!state) return { ok: false, error: 'টুর্নামেন্ট পাওয়া যায়নি।' };
+  if (state.ownerId !== ownerId) {
+    return { ok: false, error: 'শুধুমাত্র টুর্নামেন্টের মূল মালিক মডারেটর সরাতে পারবেন।' };
+  }
+  state.moderators = (state.moderators ?? []).filter((m) => m.id !== modId);
+  return { ok: true, tournament: await saveDynamicTournament(state) };
+}
+
+export async function setDynamicMatchMotm(
+  slug: string,
+  userId: string,
+  matchNo: number,
+  motm: { teamId: string; playerId: string } | null
+): Promise<{ ok: true; tournament: DynamicTournamentState } | { ok: false; error: string }> {
+  const state = await getDynamicTournamentBySlug(slug);
+  if (!state) return { ok: false, error: 'টুর্নামেন্ট পাওয়া যায়নি।' };
+  if (!canManageTournament(state, userId)) {
+    return { ok: false, error: 'আপনার এই টুর্নামেন্ট এডিট করার অনুমতি নেই।' };
+  }
+  const prev = state.matches[matchNo];
+  if (!prev) {
+    return { ok: false, error: 'আগে ম্যাচটি শুরু করুন বা স্কোর দিন।' };
+  }
+  if (motm) {
+    const resolved = resolveDynamicMatchTeams(matchNo, state.bracket, state.matches);
+    if (motm.teamId !== resolved[0] && motm.teamId !== resolved[1]) {
+      return { ok: false, error: 'অবৈধ দল।' };
+    }
+    const team = state.teams[motm.teamId];
+    if (!(team?.players ?? []).some((p) => p.id === motm.playerId)) {
+      return { ok: false, error: 'খেলোয়াড় পাওয়া যায়নি।' };
+    }
+  }
+  state.matches[matchNo] = {
+    ...prev,
+    motm: motm ?? null,
+  };
+  return { ok: true, tournament: await saveDynamicTournament(state) };
 }
