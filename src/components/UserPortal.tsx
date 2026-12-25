@@ -194,10 +194,12 @@ export default function UserPortal({
         },
       });
       googleBtnRef.current.innerHTML = '';
+      const btnWidth =
+        typeof window !== 'undefined' ? Math.max(240, Math.min(360, window.innerWidth - 72)) : 320;
       g.accounts.id.renderButton(googleBtnRef.current, {
         theme: 'filled_black',
         size: 'large',
-        width: 360,
+        width: btnWidth,
         text: 'continue_with',
       });
     };
@@ -363,27 +365,27 @@ export default function UserPortal({
 
   if (!user) {
     return (
-      <div className="min-h-screen flex items-center justify-center px-4 py-10">
-        <div className="w-full max-w-md rounded-3xl border border-white/15 bg-[#0b1128]/95 p-6 sm:p-8 shadow-2xl space-y-6">
-          <div className="flex items-center justify-between">
-            <img
-              src="/logo.png"
-              alt="KhelaLive"
-              className="h-8 w-auto object-contain rounded-md shrink-0"
-            />
+      <div className="min-h-screen flex items-center justify-center px-3 sm:px-4 py-6 sm:py-10">
+        <div className="w-full max-w-md rounded-3xl border border-white/15 bg-[#0b1128]/95 p-5 sm:p-8 shadow-2xl space-y-5 sm:space-y-6 overflow-hidden">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <img
+                src="/logo.png"
+                alt="KhelaLive"
+                className="h-8 w-auto object-contain rounded-md shrink-0"
+              />
+              <span className="font-bangla-display text-sm font-extrabold text-white tracking-wide">
+                KhelaLive
+              </span>
+            </div>
             <button
               type="button"
               onClick={() => onNavigate('/')}
-              className="inline-flex items-center gap-1.5 text-xs text-[#8d97c4] hover:text-white cursor-pointer"
+              className="min-h-[32px] px-2.5 rounded-lg border border-white/15 bg-white/[0.05] inline-flex items-center gap-1.5 text-xs text-[#8d97c4] hover:text-white cursor-pointer shrink-0"
             >
-              <ArrowLeft className="w-4 h-4" />
-              মূল পেজে ফিরুন
+              <ArrowLeft className="w-3.5 h-3.5" />
+              হোম
             </button>
-            <img
-              src="/logo.png"
-              alt="KhelaLive"
-              className="h-9 w-auto object-contain rounded-lg"
-            />
           </div>
 
           <div>
@@ -444,7 +446,7 @@ export default function UserPortal({
                 <span className="text-[11px] text-[#8d97c4]">অথবা</span>
                 <div className="h-px flex-1 bg-white/10" />
               </div>
-              <div ref={googleBtnRef} className="flex justify-center min-h-[44px]" />
+              <div ref={googleBtnRef} className="flex justify-center min-h-[44px] overflow-hidden" />
             </div>
           )}
         </div>

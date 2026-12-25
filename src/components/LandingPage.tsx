@@ -56,19 +56,19 @@ export default function LandingPage({
     <div className="min-h-screen flex flex-col">
       {/* Sticky Navbar */}
       <header className="sticky top-0 z-40 w-full bg-[#060a1a]/90 backdrop-blur-md border-b border-white/10">
-        <div className="max-w-[1160px] mx-auto px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3">
+        <div className="max-w-[1160px] mx-auto px-3 sm:px-6 py-2.5 sm:py-3.5 flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={() => onNavigate('/')}
-            className="flex items-center gap-2.5 text-left cursor-pointer"
+            className="flex items-center gap-2 sm:gap-2.5 text-left cursor-pointer min-w-0"
           >
             <img
               src="/logo.png"
               alt="KhelaLive"
-              className="h-9 sm:h-10 w-auto object-contain rounded-lg shrink-0"
+              className="h-8 sm:h-10 w-auto object-contain rounded-lg shrink-0"
             />
-            <div>
-              <div className="font-bangla-display text-base sm:text-lg font-extrabold text-white leading-tight tracking-wide">
+            <div className="min-w-0">
+              <div className="font-bangla-display text-sm sm:text-lg font-extrabold text-white leading-tight tracking-wide truncate">
                 KhelaLive
               </div>
               <div className="text-[11px] text-[#8d97c4] hidden sm:block">
@@ -77,27 +77,29 @@ export default function LandingPage({
             </div>
           </button>
 
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
             <a
               href="#live-tournaments"
-              className="hidden sm:inline-flex text-xs font-medium text-slate-300 hover:text-white px-2.5 py-1.5"
+              className="hidden md:inline-flex text-xs font-medium text-slate-300 hover:text-white px-2.5 py-1.5"
             >
               টুর্নামেন্টসমূহ
             </a>
             <button
               type="button"
               onClick={() => onNavigate(isLoggedIn ? '/dashboard' : '/login')}
-              className="min-h-[38px] px-3.5 rounded-xl border border-white/15 bg-white/[0.06] text-xs font-semibold text-white hover:bg-white/10 inline-flex items-center gap-1.5 cursor-pointer"
+              className="min-h-[34px] sm:min-h-[38px] px-2.5 sm:px-3.5 rounded-xl border border-white/15 bg-white/[0.06] text-[11px] sm:text-xs font-semibold text-white hover:bg-white/10 inline-flex items-center gap-1.5 cursor-pointer"
             >
-              <LogIn className="w-3.5 h-3.5" />
-              {isLoggedIn ? 'আমার ড্যাশবোর্ড' : 'লগইন'}
+              <LogIn className="w-3.5 h-3.5 shrink-0" />
+              <span className="sm:hidden">{isLoggedIn ? 'ড্যাশবোর্ড' : 'লগইন'}</span>
+              <span className="hidden sm:inline">{isLoggedIn ? 'আমার ড্যাশবোর্ড' : 'লগইন'}</span>
             </button>
             <button
               type="button"
               onClick={() => onNavigate('/dashboard')}
-              className="min-h-[38px] px-4 rounded-xl text-xs font-semibold bg-gradient-to-r from-[#7c5cff] to-[#ff4fa3] text-white shadow-lg hover:opacity-95 cursor-pointer"
+              className="min-h-[34px] sm:min-h-[38px] px-2.5 sm:px-4 rounded-xl text-[11px] sm:text-xs font-semibold bg-gradient-to-r from-[#7c5cff] to-[#ff4fa3] text-white shadow-lg hover:opacity-95 cursor-pointer"
             >
-              টুর্নামেন্ট তৈরি করুন
+              <span className="sm:hidden">তৈরি করুন</span>
+              <span className="hidden sm:inline">টুর্নামেন্ট তৈরি করুন</span>
             </button>
           </div>
         </div>
@@ -105,7 +107,7 @@ export default function LandingPage({
 
       {/* Hero Section */}
       <section className="relative overflow-hidden">
-        <div className="max-w-[1160px] mx-auto px-4 sm:px-6 pt-12 pb-14 sm:pt-20 sm:pb-20 text-center space-y-6">
+        <div className="max-w-[1160px] mx-auto px-3 sm:px-6 pt-8 pb-10 sm:pt-20 sm:pb-20 text-center space-y-5 sm:space-y-6">
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/[0.06] border border-white/15 text-xs font-semibold text-[#ffcf4a]">
             <Sparkles className="w-3.5 h-3.5" />
             ৪, ৮, ১৬ অথবা ৩২ দলের ডায়নামিক নকআউট প্ল্যাটফর্ম
