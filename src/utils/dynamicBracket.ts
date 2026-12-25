@@ -1,7 +1,10 @@
 import type {
   DynamicMatchDef,
   DynamicMatchSource,
+  DynamicTournamentState,
+  MatchEventItem,
   MatchRecord,
+  PlayerInfo,
   TeamInfo,
 } from '../types/tournament.ts';
 import { isValidScore, toBn } from './bracket.ts';
@@ -158,4 +161,154 @@ export function resolveDynamicMatchTeams(
   };
 
   return [resolveSource(def.sourceA), resolveSource(def.sourceB)];
+}
+
+export function getMatchElapsedSeconds(rec: MatchRecord | undefined, nowMs: number = Date.now()): number {
+  if (!rec) return 0;
+  const base = typeof rec.elapsedSeconds === 'number' && Number.isFinite(rec.elapsedSeconds)
+    ? Math.max(0, Math.floor(rec.elapsedSeconds))
+    : 0;
+  if (rec.done) {
+    if (base > 0) return base;
+    if (typeof rec.endedMinute === 'number' && Number.isFinite(rec.endedMinute)) {
+      return Math.max(0, Math.floor(rec.endedMinute) * 60);
+    }
+    return 0;
+  }
+  if (rec.paused) {
+    return base;
+  }
+  if (rec.startedAt) {
+    const startMs = Date.parse(rec.startedAt);
+    if (Number.isFinite(startMs)) {
+      return base + Math.max(0, Math.floor((nowMs - startMs) / 1000));
+    }
+  }
+  return base;
+}
+
+export function getMatchElapsedMinutes(rec: MatchRecord | undefined, nowMs: number = Date.now()): number {
+  if (!rec) return 0;
+  if (!rec.startedAt && !rec.elapsedSeconds && !rec.done) return 0;
+  const totalSec = getMatchElapsedSeconds(rec, nowMs);
+  if (totalSec === 0 && !rec.startedAt) return 0;
+  return Math.max(1, Math.floor(totalSec / 60) + 1);
+}
+
+export function getMatchElapsedClock(
+  rec: MatchRecord | undefined,
+  nowMs: number = Date.now(),
+  halfMinutes: number = 45
+): string {
+  if (!rec || (!rec.startedAt && !rec.elapsedSeconds && !rec.done)) return '';
+  if (rec.period === 'HT') {
+    return 'হাফটাইম';
+  }
+  const totalSec = getMatchElapsedSeconds(rec, nowMs);
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+  const ss = String(secs).padStart(2, '0');
+  const half = Math.max(5, Math.min(60, Math.floor(halfMinutes || 45)));
+
+  if (!rec.done && rec.period === '1H' && mins >= half) {
+    const extra = mins - half;
+    return toBn(`${String(half).padStart(2, '0')}:00+${String(extra).padStart(2, '0')}:${ss}`);
+  }
+  if (!rec.done && rec.period === '2H' && mins >= half * 2) {
+    const extra = mins - half * 2;
+    return toBn(`${String(half * 2).padStart(2, '0')}:00+${String(extra).padStart(2, '0')}:${ss}`);
+  }
+
+  const mm = String(mins).padStart(2, '0');
+  return toBn(`${mm}:${ss}`);
+}
+
+export interface ComputedPlayerMatchStat {
+  player: PlayerInfo;
+  status: 'playing' | 'subbed_out' | 'red' | 'bench';
+  minutesPlayed: number;
+  goals: number;
+  yellowCards: number;
+  redCards: number;
+  subInMinute?: number;
+  subOutMinute?: number;
+}
+
+export function getTeamMatchPlayerStats(
+  team: TeamInfo | null,
+  lineupIds: string[] | undefined,
+  events: MatchEventItem[] | undefined,
+  currentMinute: number
+): ComputedPlayerMatchStat[] {
+  if (!team || !team.players || team.players.length === 0) return [];
+  const starterSet = new Set(
+    lineupIds && lineupIds.length > 0
+      ? lineupIds
+      : team.players.slice(0, 11).map((p) => p.id)
+  );
+  const teamEvents = (events ?? []).filter((e) => e.teamId === team.id);
+
+  return team.players.map((player) => {
+    const isStarter = starterSet.has(player.id);
+    const subInEv = teamEvents.find((e) => e.type === 'sub' && e.inPlayerId === player.id);
+    const subOutEv = teamEvents.find((e) => e.type === 'sub' && e.playerId === player.id);
+    const redEv = teamEvents.find((e) => e.type === 'red' && e.playerId === player.id);
+    const goals = teamEvents.filter((e) => e.type === 'goal' && e.playerId === player.id).length;
+    const yellowCards = teamEvents.filter(
+      (e) => e.type === 'yellow' && e.playerId === player.id
+    ).length;
+    const redCards = redEv ? 1 : 0;
+
+    let status: ComputedPlayerMatchStat['status'] = 'bench';
+    let minutesPlayed = 0;
+
+    if (isStarter || subInEv) {
+      const startMin = isStarter ? 0 : (subInEv?.minute ?? 0);
+      if (subOutEv) {
+        status = 'subbed_out';
+        minutesPlayed = Math.max(0, subOutEv.minute - startMin);
+      } else if (redEv) {
+        status = 'red';
+        minutesPlayed = Math.max(0, redEv.minute - startMin);
+      } else {
+        status = currentMinute > 0 ? 'playing' : isStarter ? 'playing' : 'bench';
+        minutesPlayed = Math.max(0, currentMinute - startMin);
+      }
+    }
+
+    return {
+      player,
+      status,
+      minutesPlayed,
+      goals,
+      yellowCards,
+      redCards,
+      subInMinute: subInEv?.minute,
+      subOutMinute: subOutEv?.minute,
+    };
+  });
+}
+
+export function getTournamentTopScorers(state: DynamicTournamentState): Array<{
+  player: PlayerInfo;
+  team: TeamInfo;
+  goals: number;
+}> {
+  const counts = new Map<string, { player: PlayerInfo; team: TeamInfo; goals: number }>();
+  for (const rec of Object.values(state.matches)) {
+    for (const ev of rec.events ?? []) {
+      if (ev.type !== 'goal') continue;
+      const team = state.teams[ev.teamId];
+      const player = team?.players?.find((p) => p.id === ev.playerId);
+      if (!team || !player) continue;
+      const key = `${team.id}:${player.id}`;
+      const existing = counts.get(key);
+      if (existing) {
+        existing.goals += 1;
+      } else {
+        counts.set(key, { player, team, goals: 1 });
+      }
+    }
+  }
+  return Array.from(counts.values()).sort((a, b) => b.goals - a.goals);
 }

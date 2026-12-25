@@ -2,25 +2,35 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   CheckCircle2,
+  Clock,
   Copy,
   ExternalLink,
   Image as ImageIcon,
+  Pause,
+  Pencil,
+  Play,
+  Plus,
   RotateCcw,
   Save,
   Trash2,
   Trophy,
   Upload,
+  UserPlus,
   Users,
 } from 'lucide-react';
 import type {
   DynamicMatchDef,
   DynamicMatchSource,
   DynamicTournamentState,
+  PlayerPosition,
   TeamInfo,
 } from '../types/tournament.ts';
 import { getTeamLogoSrc, isValidScore, toBn } from '../utils/bracket.ts';
 import {
   getDynamicWinnerIndex,
+  getMatchElapsedClock,
+  getMatchElapsedMinutes,
+  getTournamentTopScorers,
   resolveDynamicMatchTeams,
 } from '../utils/dynamicBracket.ts';
 import { getStoredUserToken } from './UserPortal.tsx';
@@ -88,6 +98,12 @@ function DynamicMatchAdminCard({
   onSaveMatchup,
   onSaveInfo,
   onDeleteMatch,
+  onStartMatch,
+  onTogglePauseMatch,
+  onSetPeriod,
+  onAddEvent,
+  onRemoveEvent,
+  onSaveLineup,
 }: {
   def: DynamicMatchDef;
   state: DynamicTournamentState;
@@ -107,6 +123,24 @@ function DynamicMatchAdminCard({
     info: { date: string; time: string; venue: string }
   ) => Promise<void>;
   onDeleteMatch: (no: number) => Promise<void>;
+  onStartMatch: (no: number) => Promise<void>;
+  onTogglePauseMatch: (no: number, paused: boolean) => Promise<void>;
+  onSetPeriod: (no: number, period: '1H' | 'HT' | '2H') => Promise<void>;
+  onAddEvent: (
+    no: number,
+    ev: {
+      type: 'goal' | 'yellow' | 'red' | 'sub';
+      teamId: string;
+      minute: number;
+      playerId: string;
+      inPlayerId?: string;
+    }
+  ) => Promise<void>;
+  onRemoveEvent: (no: number, eventId: string) => Promise<void>;
+  onSaveLineup: (
+    no: number,
+    lineup: { lineupA?: string[]; lineupB?: string[] }
+  ) => Promise<void>;
 }) {
   const [teamAId, teamBId] = resolveDynamicMatchTeams(def.matchNo, state.bracket, state.matches);
   const teamA = teamAId ? state.teams[teamAId] : null;
@@ -129,6 +163,34 @@ function DynamicMatchAdminCard({
   const [dateDraft, setDateDraft] = useState(def.date ?? '');
   const [timeDraft, setTimeDraft] = useState(def.time ?? '');
   const [venueDraft, setVenueDraft] = useState(def.venue ?? '');
+  const [showEvents, setShowEvents] = useState(false);
+  const [showPenalty, setShowPenalty] = useState(false);
+  const [evTab, setEvTab] = useState<'goal' | 'card' | 'sub' | 'lineup'>('goal');
+  const [evTeamId, setEvTeamId] = useState<string>(teamAId ?? '');
+  const [evPlayerId, setEvPlayerId] = useState<string>('');
+  const [evInPlayerId, setEvInPlayerId] = useState<string>('');
+  const [evCardType, setEvCardType] = useState<'yellow' | 'red'>('yellow');
+  const [evMinute, setEvMinute] = useState<string>('1');
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
+  useEffect(() => {
+    if (!rec?.startedAt || done) return;
+    const t = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, [rec?.startedAt, done]);
+
+  const elapsedMinute = getMatchElapsedMinutes(rec, nowMs);
+  const elapsedClock = getMatchElapsedClock(rec, nowMs, state.halfMinutes ?? 45);
+
+  useEffect(() => {
+    if (teamAId && (!evTeamId || (evTeamId !== teamAId && evTeamId !== teamBId))) {
+      setEvTeamId(teamAId);
+    }
+  }, [teamAId, teamBId, evTeamId]);
+
+  useEffect(() => {
+    if (elapsedMinute > 0) setEvMinute(String(elapsedMinute));
+  }, [elapsedMinute]);
 
   useEffect(() => {
     setSrcA(encodeDynSource(def.sourceA));
@@ -437,10 +499,31 @@ function DynamicMatchAdminCard({
             </div>
           ))}
 
-          {isDraw && (
+          {isDraw && !showPenalty && !hasAnyPen && !done && (
+            <button
+              type="button"
+              onClick={() => setShowPenalty(true)}
+              className="text-xs text-amber-300/90 hover:text-amber-200 underline cursor-pointer"
+            >
+              + ম্যাচ সমতায় শেষ হলে পেনাল্টি / টাইব্রেকার স্কোর দিন
+            </button>
+          )}
+
+          {isDraw && (showPenalty || hasAnyPen) && (
             <div className="bg-amber-500/10 border border-amber-400/25 rounded-xl p-3 space-y-2">
-              <div className="text-xs font-semibold text-amber-200">
-                স্কোর সমান — টাইব্রেকার / পেনাল্টি স্কোর দিন
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-amber-200">
+                  স্কোর সমান — টাইব্রেকার / পেনাল্টি স্কোর দিন
+                </span>
+                {!hasAnyPen && (
+                  <button
+                    type="button"
+                    onClick={() => setShowPenalty(false)}
+                    className="text-[11px] text-[#8d97c4] hover:text-white cursor-pointer"
+                  >
+                    বন্ধ
+                  </button>
+                )}
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <input
@@ -464,6 +547,90 @@ function DynamicMatchAdminCard({
           )}
 
           <div className="flex flex-wrap gap-2 pt-2">
+            {!rec?.startedAt && !rec?.elapsedSeconds && !done && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={async () => {
+                  setBusy(true);
+                  try {
+                    await onStartMatch(def.matchNo);
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+                className="min-h-[42px] px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 hover:bg-emerald-500/30 cursor-pointer inline-flex items-center gap-1.5"
+              >
+                <Play className="w-3.5 h-3.5" />
+                খেলা শুরু
+              </button>
+            )}
+            {(rec?.startedAt || (rec?.elapsedSeconds ?? 0) > 0) && (
+              <>
+                <span className="min-h-[42px] px-3 py-2 rounded-xl text-xs font-bold bg-cyan-500/15 border border-cyan-400/30 text-cyan-200 inline-flex items-center gap-1.5 tabular-nums">
+                  <Clock className="w-3.5 h-3.5" />
+                  {elapsedClock}
+                </span>
+                {!done && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={async () => {
+                      setBusy(true);
+                      try {
+                        await onTogglePauseMatch(def.matchNo, !rec?.paused);
+                      } finally {
+                        setBusy(false);
+                      }
+                    }}
+                    className={`min-h-[42px] px-3 py-2 rounded-xl text-xs font-semibold border cursor-pointer inline-flex items-center gap-1.5 ${
+                      rec?.paused
+                        ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-200'
+                        : 'bg-amber-500/15 border-amber-400/35 text-amber-200'
+                    }`}
+                  >
+                    {rec?.paused ? (
+                      <>
+                        <Play className="w-3.5 h-3.5" />
+                        চালু
+                      </>
+                    ) : (
+                      <>
+                        <Pause className="w-3.5 h-3.5" />
+                        থামান
+                      </>
+                    )}
+                  </button>
+                )}
+                {!done && rec?.period !== 'HT' && rec?.period !== '2H' && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => onSetPeriod(def.matchNo, 'HT')}
+                    className="min-h-[42px] px-3 py-2 rounded-xl text-xs font-semibold border border-purple-400/35 bg-purple-500/15 text-purple-200 cursor-pointer"
+                  >
+                    হাফটাইম
+                  </button>
+                )}
+                {!done && rec?.period === 'HT' && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => onSetPeriod(def.matchNo, '2H')}
+                    className="min-h-[42px] px-3 py-2 rounded-xl text-xs font-semibold border border-cyan-400/40 bg-cyan-500/20 text-cyan-200 cursor-pointer"
+                  >
+                    ২য় অর্ধ শুরু ({toBn(state.halfMinutes ?? 45)}&apos;)
+                  </button>
+                )}
+              </>
+            )}
+            <button
+              type="button"
+              onClick={() => setShowEvents((v) => !v)}
+              className="min-h-[42px] px-3.5 py-2 rounded-xl text-xs font-semibold border border-amber-400/35 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25 cursor-pointer"
+            >
+              {showEvents ? 'ইভেন্ট বন্ধ' : 'গোল / কার্ড / সাব'}
+            </button>
             <button
               type="button"
               disabled={busy || !validNums}
@@ -502,6 +669,236 @@ function DynamicMatchAdminCard({
               </button>
             )}
           </div>
+
+          {showEvents && (
+            <div className="rounded-2xl bg-white/[0.04] border border-white/15 p-3.5 space-y-3">
+              <div className="flex flex-wrap gap-1.5">
+                {(
+                  [
+                    ['goal', '⚽ গোল'],
+                    ['card', '🟨🟥 কার্ড'],
+                    ['sub', '🔄 সাব'],
+                    ['lineup', '📋 একাদশ'],
+                  ] as const
+                ).map(([k, lbl]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    onClick={() => setEvTab(k)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
+                      evTab === k
+                        ? 'bg-cyan-400 text-slate-950'
+                        : 'bg-white/[0.06] text-[#8d97c4] hover:text-white'
+                    }`}
+                  >
+                    {lbl}
+                  </button>
+                ))}
+              </div>
+
+              {evTab !== 'lineup' ? (
+                (() => {
+                  const activeTeam = evTeamId === teamB.id ? teamB : teamA;
+                  const players = activeTeam.players ?? [];
+                  return (
+                    <div className="space-y-2.5">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <select
+                          value={activeTeam.id}
+                          onChange={(e) => {
+                            setEvTeamId(e.target.value);
+                            setEvPlayerId('');
+                            setEvInPlayerId('');
+                          }}
+                          className="min-h-[38px] rounded-lg bg-[#0a0f25] border border-white/15 px-2.5 text-xs text-white"
+                        >
+                          <option value={teamA.id}>{teamA.name}</option>
+                          <option value={teamB.id}>{teamB.name}</option>
+                        </select>
+
+                        <input
+                          type="number"
+                          min={0}
+                          max={150}
+                          value={evMinute}
+                          onChange={(e) => setEvMinute(e.target.value)}
+                          placeholder="মিনিট"
+                          className="min-h-[38px] rounded-lg bg-[#0a0f25] border border-white/15 px-2.5 text-xs text-white"
+                        />
+
+                        {evTab === 'card' && (
+                          <select
+                            value={evCardType}
+                            onChange={(e) => setEvCardType(e.target.value as 'yellow' | 'red')}
+                            className="min-h-[38px] rounded-lg bg-[#0a0f25] border border-white/15 px-2.5 text-xs text-white"
+                          >
+                            <option value="yellow">🟨 হলুদ কার্ড</option>
+                            <option value="red">🟥 লাল কার্ড</option>
+                          </select>
+                        )}
+                      </div>
+
+                      {players.length === 0 ? (
+                        <p className="text-xs text-amber-300">
+                          প্রথমে &quot;দল ও লোগো&quot; ট্যাব থেকে এই দলের খেলোয়াড় যোগ করুন।
+                        </p>
+                      ) : (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          <select
+                            value={evPlayerId}
+                            onChange={(e) => setEvPlayerId(e.target.value)}
+                            className="min-h-[38px] rounded-lg bg-[#0a0f25] border border-white/15 px-2.5 text-xs text-white"
+                          >
+                            <option value="">
+                              {evTab === 'sub' ? 'মাঠ থেকে নামবে (Out)' : 'খেলোয়াড় নির্বাচন করুন'}
+                            </option>
+                            {players.map((p) => (
+                              <option key={p.id} value={p.id}>
+                                #{p.jerseyNo} {p.name}
+                              </option>
+                            ))}
+                          </select>
+
+                          {evTab === 'sub' && (
+                            <select
+                              value={evInPlayerId}
+                              onChange={(e) => setEvInPlayerId(e.target.value)}
+                              className="min-h-[38px] rounded-lg bg-[#0a0f25] border border-white/15 px-2.5 text-xs text-white"
+                            >
+                              <option value="">মাঠে নামবে (In)</option>
+                              {players
+                                .filter((p) => p.id !== evPlayerId)
+                                .map((p) => (
+                                  <option key={p.id} value={p.id}>
+                                    #{p.jerseyNo} {p.name}
+                                  </option>
+                                ))}
+                            </select>
+                          )}
+                        </div>
+                      )}
+
+                      <button
+                        type="button"
+                        disabled={
+                          busy ||
+                          !evPlayerId ||
+                          (evTab === 'sub' && (!evInPlayerId || evInPlayerId === evPlayerId))
+                        }
+                        onClick={async () => {
+                          setBusy(true);
+                          try {
+                            await onAddEvent(def.matchNo, {
+                              type: evTab === 'card' ? evCardType : evTab,
+                              teamId: activeTeam.id,
+                              minute: Math.max(0, Number(evMinute) || 1),
+                              playerId: evPlayerId,
+                              ...(evTab === 'sub' ? { inPlayerId: evInPlayerId } : {}),
+                            });
+                            setEvPlayerId('');
+                            setEvInPlayerId('');
+                          } finally {
+                            setBusy(false);
+                          }
+                        }}
+                        className="min-h-[36px] px-4 rounded-lg text-xs font-semibold bg-[#b6ff3b] text-slate-950 disabled:opacity-40 cursor-pointer"
+                      >
+                        {evTab === 'goal'
+                          ? '⚽ গোল যোগ করুন'
+                          : evTab === 'sub'
+                            ? '🔄 সাব সেভ করুন'
+                            : 'কার্ড যোগ করুন'}
+                      </button>
+                    </div>
+                  );
+                })()
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  {[
+                    { team: teamA, side: 'A' as const, ids: rec?.lineupA ?? (teamA.players ?? []).slice(0, 11).map((p) => p.id) },
+                    { team: teamB, side: 'B' as const, ids: rec?.lineupB ?? (teamB.players ?? []).slice(0, 11).map((p) => p.id) },
+                  ].map(({ team, side, ids }) => (
+                    <div key={team.id} className="space-y-1.5">
+                      <div className="font-semibold text-white">{team.name} (শুরুর একাদশ)</div>
+                      {(team.players ?? []).length === 0 ? (
+                        <div className="text-[#8d97c4]">কোনো খেলোয়াড় নেই</div>
+                      ) : (
+                        <div className="max-h-36 overflow-y-auto space-y-1 pr-1">
+                          {(team.players ?? []).map((p) => {
+                            const checked = ids.includes(p.id);
+                            return (
+                              <label
+                                key={p.id}
+                                className="flex items-center gap-2 text-slate-200 cursor-pointer"
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() => {
+                                    const next = checked
+                                      ? ids.filter((x) => x !== p.id)
+                                      : [...ids, p.id];
+                                    void onSaveLineup(
+                                      def.matchNo,
+                                      side === 'A' ? { lineupA: next } : { lineupB: next }
+                                    );
+                                  }}
+                                />
+                                <span>
+                                  #{p.jerseyNo} {p.name}
+                                </span>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {(rec?.events ?? []).length > 0 && (
+                <div className="pt-2 border-t border-white/10 space-y-1.5">
+                  <div className="text-[11px] font-semibold text-[#8d97c4]">ম্যাচ ইভেন্টসমূহ</div>
+                  {(rec?.events ?? []).map((ev) => {
+                    const t = state.teams[ev.teamId];
+                    const p = t?.players?.find((x) => x.id === ev.playerId);
+                    const pIn = ev.inPlayerId
+                      ? t?.players?.find((x) => x.id === ev.inPlayerId)
+                      : undefined;
+                    const icon =
+                      ev.type === 'goal'
+                        ? '⚽'
+                        : ev.type === 'yellow'
+                          ? '🟨'
+                          : ev.type === 'red'
+                            ? '🟥'
+                            : '🔄';
+                    return (
+                      <div
+                        key={ev.id}
+                        className="flex items-center justify-between gap-2 text-xs bg-white/[0.04] rounded-lg px-2.5 py-1.5"
+                      >
+                        <span className="truncate text-slate-200">
+                          {icon} {toBn(ev.minute)}&apos; · {t?.short} ·{' '}
+                          {ev.type === 'sub'
+                            ? `আউট: #${p?.jerseyNo ?? ''} ${p?.name ?? ''} → ইন: #${pIn?.jerseyNo ?? ''} ${pIn?.name ?? ''}`
+                            : `#${p?.jerseyNo ?? ''} ${p?.name ?? ''}`}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => onRemoveEvent(def.matchNo, ev.id)}
+                          className="text-rose-300 hover:text-rose-200 font-bold cursor-pointer shrink-0"
+                        >
+                          ×
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -510,19 +907,43 @@ function DynamicMatchAdminCard({
 
 function DynamicTeamCard({
   team,
+  goalCounts,
   onUpdate,
   onUploadLogo,
   onRemoveLogo,
+  onAddPlayer,
+  onUpdatePlayer,
+  onRemovePlayer,
 }: {
   team: TeamInfo;
+  goalCounts: Record<string, number>;
   onUpdate: (id: string, patch: { name: string; short: string; hue: number }) => Promise<void>;
   onUploadLogo: (id: string, dataUrl: string) => Promise<void>;
   onRemoveLogo: (id: string) => Promise<void>;
+  onAddPlayer: (
+    id: string,
+    player: { name: string; jerseyNo: number; position: PlayerPosition }
+  ) => Promise<void>;
+  onUpdatePlayer: (
+    id: string,
+    playerId: string,
+    player: { name: string; jerseyNo: number; position: PlayerPosition }
+  ) => Promise<void>;
+  onRemovePlayer: (id: string, playerId: string) => Promise<void>;
 }) {
   const [name, setName] = useState(team.name);
   const [short, setShort] = useState(team.short);
   const [saving, setSaving] = useState(false);
+  const [showPlayers, setShowPlayers] = useState(false);
+  const [playerName, setPlayerName] = useState('');
+  const [jerseyNo, setJerseyNo] = useState('');
+  const [position, setPosition] = useState<PlayerPosition>('CM');
+  const [editingPlayerId, setEditingPlayerId] = useState<string | null>(null);
+  const [editPlayerName, setEditPlayerName] = useState('');
+  const [editJerseyNo, setEditJerseyNo] = useState('');
+  const [editPosition, setEditPosition] = useState<PlayerPosition>('CM');
   const fileRef = useRef<HTMLInputElement>(null);
+  const players = team.players ?? [];
 
   useEffect(() => {
     setName(team.name);
@@ -630,6 +1051,222 @@ function DynamicTeamCard({
           সেভ
         </button>
       </div>
+
+      {/* Team Players (Max 20) */}
+      <div className="pt-2 border-t border-white/10 space-y-2.5">
+        <button
+          type="button"
+          onClick={() => setShowPlayers((v) => !v)}
+          className="w-full flex items-center justify-between text-xs font-semibold text-[#ffcf4a] cursor-pointer"
+        >
+          <span className="inline-flex items-center gap-1.5">
+            <UserPlus className="w-3.5 h-3.5" />
+            খেলোয়াড় ({toBn(players.length)}/২০)
+          </span>
+          <span className="text-[#8d97c4]">{showPlayers ? 'লুকান' : 'দেখুন / যোগ করুন'}</span>
+        </button>
+
+        {showPlayers && (
+          <div className="space-y-2.5">
+            {players.length < 20 && (
+              <div className="flex flex-wrap sm:flex-nowrap gap-2">
+                <input
+                  type="text"
+                  value={playerName}
+                  maxLength={60}
+                  onChange={(e) => setPlayerName(e.target.value)}
+                  placeholder="খেলোয়াড়ের নাম"
+                  className="flex-1 min-w-[140px] min-h-[38px] rounded-xl bg-white/[0.06] border border-white/15 px-3 text-xs text-white"
+                />
+                <input
+                  type="number"
+                  min={0}
+                  max={99}
+                  value={jerseyNo}
+                  onChange={(e) => setJerseyNo(e.target.value)}
+                  placeholder="জার্সি"
+                  className="w-16 min-h-[38px] rounded-xl bg-white/[0.06] border border-white/15 px-2 text-xs text-center text-white"
+                />
+                <select
+                  value={position}
+                  onChange={(e) => setPosition(e.target.value as PlayerPosition)}
+                  className="min-h-[38px] rounded-xl bg-[#0a0f25] border border-white/15 px-2 text-xs text-white"
+                >
+                  <optgroup label="গোলকিপার">
+                    <option value="GK">GK</option>
+                  </optgroup>
+                  <optgroup label="ডিফেন্ডার (Defender)">
+                    <option value="RB">RB</option>
+                    <option value="CB">CB</option>
+                    <option value="LB">LB</option>
+                  </optgroup>
+                  <optgroup label="মিডফিল্ডার (Midfielder)">
+                    <option value="CDM">CDM</option>
+                    <option value="CM">CM</option>
+                    <option value="CAM">CAM</option>
+                  </optgroup>
+                  <optgroup label="অ্যাটাকার (Attacker)">
+                    <option value="RW">RW</option>
+                    <option value="ST">ST</option>
+                    <option value="LW">LW</option>
+                  </optgroup>
+                </select>
+                <button
+                  type="button"
+                  disabled={saving || !playerName.trim() || jerseyNo.trim() === ''}
+                  onClick={async () => {
+                    setSaving(true);
+                    try {
+                      await onAddPlayer(team.id, {
+                        name: playerName.trim(),
+                        jerseyNo: Number(jerseyNo),
+                        position,
+                      });
+                      setPlayerName('');
+                      setJerseyNo('');
+                    } finally {
+                      setSaving(false);
+                    }
+                  }}
+                  className="min-h-[38px] px-3 rounded-xl text-xs font-semibold bg-[#b6ff3b] text-slate-950 disabled:opacity-40 inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  যোগ
+                </button>
+              </div>
+            )}
+
+            {players.length > 0 && (
+              <div className="max-h-60 overflow-y-auto space-y-1.5 pr-1">
+                {players.map((p) => {
+                  const g = goalCounts[`${team.id}:${p.id}`] ?? 0;
+                  const isEditing = editingPlayerId === p.id;
+                  if (isEditing) {
+                    return (
+                      <div
+                        key={p.id}
+                        className="rounded-lg bg-white/[0.06] border border-cyan-400/30 p-2 space-y-2"
+                      >
+                        <div className="flex flex-wrap sm:flex-nowrap gap-1.5">
+                          <input
+                            type="text"
+                            value={editPlayerName}
+                            maxLength={60}
+                            onChange={(e) => setEditPlayerName(e.target.value)}
+                            className="flex-1 min-w-[110px] min-h-[34px] rounded-lg bg-[#0a0f25] border border-white/15 px-2 text-xs text-white"
+                          />
+                          <input
+                            type="number"
+                            min={0}
+                            max={99}
+                            value={editJerseyNo}
+                            onChange={(e) => setEditJerseyNo(e.target.value)}
+                            className="w-16 min-h-[34px] rounded-lg bg-[#0a0f25] border border-white/15 px-2 text-xs text-center text-white"
+                          />
+                          <select
+                            value={editPosition}
+                            onChange={(e) => setEditPosition(e.target.value as PlayerPosition)}
+                            className="min-h-[34px] rounded-lg bg-[#0a0f25] border border-white/15 px-2 text-xs text-white"
+                          >
+                            <optgroup label="গোলকিপার">
+                              <option value="GK">GK</option>
+                            </optgroup>
+                            <optgroup label="ডিফেন্ডার (Defender)">
+                              <option value="RB">RB</option>
+                              <option value="CB">CB</option>
+                              <option value="LB">LB</option>
+                            </optgroup>
+                            <optgroup label="মিডফিল্ডার (Midfielder)">
+                              <option value="CDM">CDM</option>
+                              <option value="CM">CM</option>
+                              <option value="CAM">CAM</option>
+                            </optgroup>
+                            <optgroup label="অ্যাটাকার (Attacker)">
+                              <option value="RW">RW</option>
+                              <option value="ST">ST</option>
+                              <option value="LW">LW</option>
+                            </optgroup>
+                          </select>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={saving || !editPlayerName.trim() || editJerseyNo.trim() === ''}
+                            onClick={async () => {
+                              setSaving(true);
+                              try {
+                                await onUpdatePlayer(team.id, p.id, {
+                                  name: editPlayerName.trim(),
+                                  jerseyNo: Number(editJerseyNo),
+                                  position: editPosition,
+                                });
+                                setEditingPlayerId(null);
+                              } finally {
+                                setSaving(false);
+                              }
+                            }}
+                            className="min-h-[30px] px-3 rounded-lg text-xs font-semibold bg-cyan-400 text-slate-950 disabled:opacity-40 cursor-pointer"
+                          >
+                            সেভ
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditingPlayerId(null)}
+                            className="min-h-[30px] px-3 rounded-lg text-xs text-[#8d97c4] hover:text-white cursor-pointer"
+                          >
+                            বাতিল
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  }
+                  return (
+                    <div
+                      key={p.id}
+                      className="flex items-center justify-between gap-2 rounded-lg bg-white/[0.04] px-2.5 py-1.5 text-xs"
+                    >
+                      <span className="truncate text-slate-200">
+                        <b className="text-cyan-300 mr-1.5">#{toBn(p.jerseyNo)}</b>
+                        <span className="px-1.5 py-0.5 rounded bg-white/10 text-[10px] text-[#ffcf4a] font-semibold mr-1.5">
+                          {p.position ?? 'CM'}
+                        </span>
+                        {p.name}
+                      </span>
+                      <div className="flex items-center gap-2 shrink-0">
+                        {g > 0 && (
+                          <span className="text-[11px] font-semibold text-[#ffcf4a]">
+                            ⚽ {toBn(g)}
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingPlayerId(p.id);
+                            setEditPlayerName(p.name);
+                            setEditJerseyNo(String(p.jerseyNo));
+                            setEditPosition((p.position as PlayerPosition) ?? 'CM');
+                          }}
+                          title="এডিট করুন"
+                          className="text-cyan-300 hover:text-cyan-200 cursor-pointer"
+                        >
+                          <Pencil className="w-3 h-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onRemovePlayer(team.id, p.id)}
+                          className="text-rose-300 hover:text-rose-200 font-bold cursor-pointer"
+                        >
+                          ×
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -651,6 +1288,7 @@ export default function DynamicTournamentManage({
   const [subtitleDraft, setSubtitleDraft] = useState('');
   const [venueDraft, setVenueDraft] = useState('');
   const [venuesDraft, setVenuesDraft] = useState<string[]>([]);
+  const [halfMinutesDraft, setHalfMinutesDraft] = useState<number>(45);
   const [newVenueInput, setNewVenueInput] = useState('');
 
   const bannerRef = useRef<HTMLInputElement>(null);
@@ -682,6 +1320,7 @@ export default function DynamicTournamentManage({
         setTitleDraft(data.title);
         setSubtitleDraft(data.subtitle);
         setVenueDraft(data.venue);
+        setHalfMinutesDraft(data.halfMinutes ?? 45);
         setVenuesDraft(
           data.venues && data.venues.length > 0
             ? data.venues
@@ -889,17 +1528,98 @@ export default function DynamicTournamentManage({
                     showToast('err', err instanceof Error ? err.message : 'ডিলিট করা যায়নি');
                   }
                 }}
+                onStartMatch={async (no) => {
+                  try {
+                    const updated = await apiCall(
+                      `/api/tournaments/${state.slug}/matches/${no}/start`,
+                      { method: 'POST' }
+                    );
+                    setState(updated);
+                    showToast('ok', `ম্যাচ ${toBn(no)} শুরু হয়েছে`);
+                  } catch (err) {
+                    showToast('err', err instanceof Error ? err.message : 'শুরু করা যায়নি');
+                  }
+                }}
+                onTogglePauseMatch={async (no, paused) => {
+                  try {
+                    const updated = await apiCall(
+                      `/api/tournaments/${state.slug}/matches/${no}/pause`,
+                      { method: 'POST', body: JSON.stringify({ paused }) }
+                    );
+                    setState(updated);
+                    showToast('ok', paused ? 'সময় থামানো হয়েছে' : 'সময় আবার চালু হয়েছে');
+                  } catch (err) {
+                    showToast('err', err instanceof Error ? err.message : 'পরিবর্তন করা যায়নি');
+                  }
+                }}
+                onSetPeriod={async (no, period) => {
+                  try {
+                    const updated = await apiCall(
+                      `/api/tournaments/${state.slug}/matches/${no}/period`,
+                      { method: 'POST', body: JSON.stringify({ period }) }
+                    );
+                    setState(updated);
+                    showToast(
+                      'ok',
+                      period === 'HT' ? 'হাফটাইম বিরতি শুরু' : '২য় অর্ধ শুরু হয়েছে'
+                    );
+                  } catch (err) {
+                    showToast('err', err instanceof Error ? err.message : 'পরিবর্তন করা যায়নি');
+                  }
+                }}
+                onAddEvent={async (no, ev) => {
+                  try {
+                    const updated = await apiCall(
+                      `/api/tournaments/${state.slug}/matches/${no}/events`,
+                      { method: 'POST', body: JSON.stringify(ev) }
+                    );
+                    setState(updated);
+                    showToast('ok', 'ইভেন্ট যুক্ত হয়েছে');
+                  } catch (err) {
+                    showToast('err', err instanceof Error ? err.message : 'যোগ করা যায়নি');
+                  }
+                }}
+                onRemoveEvent={async (no, eventId) => {
+                  try {
+                    const updated = await apiCall(
+                      `/api/tournaments/${state.slug}/matches/${no}/events/${eventId}`,
+                      { method: 'DELETE' }
+                    );
+                    setState(updated);
+                    showToast('ok', 'ইভেন্ট সরানো হয়েছে');
+                  } catch (err) {
+                    showToast('err', err instanceof Error ? err.message : 'সরানো যায়নি');
+                  }
+                }}
+                onSaveLineup={async (no, lineup) => {
+                  try {
+                    const updated = await apiCall(
+                      `/api/tournaments/${state.slug}/matches/${no}/lineup`,
+                      { method: 'PUT', body: JSON.stringify(lineup) }
+                    );
+                    setState(updated);
+                  } catch (err) {
+                    showToast('err', err instanceof Error ? err.message : 'সেভ হয়নি');
+                  }
+                }}
               />
             ))}
           </div>
         )}
 
-        {tab === 'teams' && (
+        {tab === 'teams' && (() => {
+          const topScorers = getTournamentTopScorers(state);
+          const goalCounts: Record<string, number> = {};
+          for (const s of topScorers) {
+            goalCounts[`${s.team.id}:${s.player.id}`] = s.goals;
+          }
+          return (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {sortedTeams.map((team) => (
               <DynamicTeamCard
                 key={team.id}
                 team={team}
+                goalCounts={goalCounts}
                 onUpdate={async (id, patch) => {
                   try {
                     const updated = await apiCall(`/api/tournaments/${state.slug}/teams/${id}`, {
@@ -939,10 +1659,47 @@ export default function DynamicTournamentManage({
                     showToast('err', err instanceof Error ? err.message : 'সরানো যায়নি');
                   }
                 }}
+                onAddPlayer={async (id, player) => {
+                  try {
+                    const updated = await apiCall(
+                      `/api/tournaments/${state.slug}/teams/${id}/players`,
+                      { method: 'POST', body: JSON.stringify(player) }
+                    );
+                    setState(updated);
+                    showToast('ok', 'খেলোয়াড় যুক্ত হয়েছে');
+                  } catch (err) {
+                    showToast('err', err instanceof Error ? err.message : 'যোগ করা যায়নি');
+                  }
+                }}
+                onUpdatePlayer={async (id, playerId, player) => {
+                  try {
+                    const updated = await apiCall(
+                      `/api/tournaments/${state.slug}/teams/${id}/players/${playerId}`,
+                      { method: 'PUT', body: JSON.stringify(player) }
+                    );
+                    setState(updated);
+                    showToast('ok', 'খেলোয়াড়ের তথ্য আপডেট হয়েছে');
+                  } catch (err) {
+                    showToast('err', err instanceof Error ? err.message : 'আপডেট করা যায়নি');
+                  }
+                }}
+                onRemovePlayer={async (id, playerId) => {
+                  try {
+                    const updated = await apiCall(
+                      `/api/tournaments/${state.slug}/teams/${id}/players/${playerId}`,
+                      { method: 'DELETE' }
+                    );
+                    setState(updated);
+                    showToast('ok', 'খেলোয়াড় সরানো হয়েছে');
+                  } catch (err) {
+                    showToast('err', err instanceof Error ? err.message : 'সরানো যায়নি');
+                  }
+                }}
               />
             ))}
           </div>
-        )}
+          );
+        })()}
 
         {tab === 'media' && (
           <div className="space-y-6">
@@ -957,6 +1714,7 @@ export default function DynamicTournamentManage({
                       subtitle: subtitleDraft,
                       venue: venueDraft,
                       venues: venuesDraft,
+                      halfMinutes: halfMinutesDraft,
                     }),
                   });
                   setState(updated);
@@ -995,6 +1753,37 @@ export default function DynamicTournamentManage({
                     onChange={(e) => setSubtitleDraft(e.target.value)}
                     className="w-full min-h-[42px] rounded-xl bg-white/[0.06] border border-white/15 px-3 text-sm text-white"
                   />
+                </div>
+                <div className="sm:col-span-2 space-y-2 pt-2 border-t border-white/10">
+                  <label className="block text-xs font-semibold text-cyan-300">
+                    প্রতি হাফের সময় (মিনিট) — মোট ম্যাচ {toBn(halfMinutesDraft * 2)} মিনিট
+                  </label>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {[20, 30, 35, 45].map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => setHalfMinutesDraft(m)}
+                        className={`min-h-[36px] px-3 rounded-xl text-xs font-semibold border cursor-pointer ${
+                          halfMinutesDraft === m
+                            ? 'bg-cyan-400 text-slate-950 border-cyan-300'
+                            : 'bg-white/[0.05] text-white border-white/15'
+                        }`}
+                      >
+                        {toBn(m)} মিনিট
+                      </button>
+                    ))}
+                    <input
+                      type="number"
+                      min={5}
+                      max={60}
+                      value={halfMinutesDraft}
+                      onChange={(e) =>
+                        setHalfMinutesDraft(Math.max(5, Math.min(60, Number(e.target.value) || 45)))
+                      }
+                      className="w-20 min-h-[36px] rounded-xl bg-white/[0.06] border border-white/15 px-2 text-xs text-center text-white"
+                    />
+                  </div>
                 </div>
                 <div className="sm:col-span-2 space-y-2.5 pt-2 border-t border-white/10">
                   <label className="block text-xs font-semibold text-[#ffcf4a]">

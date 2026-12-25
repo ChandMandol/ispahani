@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowLeft, GitBranch, LayoutGrid, Trophy } from 'lucide-react';
+import { ArrowLeft, Clock, GitBranch, LayoutGrid, Trophy, Users, X } from 'lucide-react';
 import type {
   DynamicMatchDef,
   DynamicTournamentState,
@@ -11,7 +11,12 @@ import { getTeamLogoSrc, isValidScore, toBn } from '../utils/bracket.ts';
 import {
   getDynamicWinnerIndex,
   getDynamicWinnerTeamId,
+  getMatchElapsedClock,
+  getMatchElapsedMinutes,
+  getTeamMatchPlayerStats,
+  getTournamentTopScorers,
   resolveDynamicMatchTeams,
+  type ComputedPlayerMatchStat,
 } from '../utils/dynamicBracket.ts';
 
 interface CelebrationEvent {
@@ -85,14 +90,104 @@ function formatMatchTime(raw?: string): string {
   return `${period} ${toBn(h12)}:${toBn(min)}`;
 }
 
+function PitchPlayerNode({
+  stat,
+  hue,
+}: {
+  stat: ComputedPlayerMatchStat;
+  hue: number;
+}) {
+  return (
+    <div className="flex flex-col items-center gap-0.5 w-14 sm:w-16 select-none">
+      <div className="relative">
+        <div
+          className="w-9 h-9 sm:w-10 sm:h-10 rounded-full grid place-items-center text-xs sm:text-sm font-extrabold text-white border-2 border-white/85 shadow-lg"
+          style={{
+            background: `linear-gradient(135deg, hsl(${hue} 80% 52%), hsl(${hue + 35} 75% 36%))`,
+          }}
+        >
+          {toBn(stat.player.jerseyNo)}
+        </div>
+        {stat.goals > 0 && (
+          <span className="absolute -top-1.5 -right-1.5 text-[10px] bg-black/80 rounded-full px-1 border border-white/20">
+            ⚽{stat.goals > 1 ? toBn(stat.goals) : ''}
+          </span>
+        )}
+        {stat.yellowCards > 0 && (
+          <span className="absolute -top-1.5 -left-1.5 text-[10px]">🟨</span>
+        )}
+        {stat.redCards > 0 && (
+          <span className="absolute -bottom-1 -right-1 text-[10px]">🟥</span>
+        )}
+        {stat.subInMinute !== undefined && (
+          <span
+            title={`সাব ইন ${toBn(stat.subInMinute)}'`}
+            className="absolute -bottom-1 -left-1 text-[9px] bg-emerald-500 text-slate-950 font-bold rounded-full px-1 leading-tight"
+          >
+            ↑
+          </span>
+        )}
+      </div>
+      <span className="text-[10px] sm:text-[11px] font-semibold text-white bg-black/55 px-1.5 py-0.5 rounded max-w-full truncate text-center leading-tight">
+        {stat.player.name}
+      </span>
+      <span className="text-[9px] font-bold text-[#ffcf4a] bg-black/45 px-1 rounded leading-tight">
+        {stat.player.position ?? 'CM'}
+      </span>
+    </div>
+  );
+}
+
+type PitchLine = 'GK' | 'DEF' | 'MID' | 'FWD';
+
+const POS_LINE_ORDER: Record<string, { line: PitchLine; order: number }> = {
+  GK: { line: 'GK', order: 0 },
+  LB: { line: 'DEF', order: 0 },
+  CB: { line: 'DEF', order: 1 },
+  DEF: { line: 'DEF', order: 1 },
+  RB: { line: 'DEF', order: 2 },
+  CDM: { line: 'MID', order: 0 },
+  CM: { line: 'MID', order: 1 },
+  MID: { line: 'MID', order: 1 },
+  CAM: { line: 'MID', order: 2 },
+  LW: { line: 'FWD', order: 0 },
+  ST: { line: 'FWD', order: 1 },
+  FWD: { line: 'FWD', order: 1 },
+  RW: { line: 'FWD', order: 2 },
+};
+
+function getPitchLine(pos?: string): PitchLine {
+  return (pos && POS_LINE_ORDER[pos]?.line) || 'MID';
+}
+
+function sortLinePlayers(players: ComputedPlayerMatchStat[]): ComputedPlayerMatchStat[] {
+  return [...players].sort((a, b) => {
+    const oa = POS_LINE_ORDER[a.player.position ?? 'CM']?.order ?? 1;
+    const ob = POS_LINE_ORDER[b.player.position ?? 'CM']?.order ?? 1;
+    return oa - ob;
+  });
+}
+
+function getFormationLabel(playing: ComputedPlayerMatchStat[]): string {
+  const def = playing.filter((s) => getPitchLine(s.player.position) === 'DEF').length;
+  const mid = playing.filter((s) => getPitchLine(s.player.position) === 'MID').length;
+  const fwd = playing.filter((s) => getPitchLine(s.player.position) === 'FWD').length;
+  if (def + mid + fwd === 0) return '';
+  return `${toBn(def)}-${toBn(mid)}-${toBn(fwd)}`;
+}
+
 function DynamicMatchCard({
   def,
   state,
   isFinal,
+  nowMs,
+  onInspect,
 }: {
   def: DynamicMatchDef;
   state: DynamicTournamentState;
   isFinal: boolean;
+  nowMs: number;
+  onInspect: (matchNo: number) => void;
 }) {
   const [teamAId, teamBId] = resolveDynamicMatchTeams(def.matchNo, state.bracket, state.matches);
   const teamA = teamAId ? state.teams[teamAId] ?? null : null;
@@ -114,9 +209,13 @@ function DynamicMatchCard({
     rec!.sa === rec!.sb &&
     isValidScore(rec?.pa) &&
     isValidScore(rec?.pb);
+  const elapsedClock = getMatchElapsedClock(rec, nowMs, state.halfMinutes ?? 45);
 
   return (
-    <div className={`pub-m ${isFinal ? 'pub-fin' : ''} ${isLive ? 'livec' : ''}`}>
+    <div
+      onClick={() => onInspect(def.matchNo)}
+      className={`pub-m cursor-pointer hover:border-cyan-400/50 transition-colors ${isFinal ? 'pub-fin' : ''} ${isLive ? 'livec' : ''}`}
+    >
       <div className="pub-meta">
         {def.date || def.time ? (
           <>
@@ -149,10 +248,10 @@ function DynamicMatchCard({
       <div className="pub-num">
         <span>{isFinal ? `ফাইনাল · ম্যাচ ${toBn(def.matchNo)}` : `ম্যাচ ${toBn(def.matchNo)}`}</span>
         {done && <span className="fn">✓ শেষ</span>}
-        {!done && hasScore && (
-          <span className="lv">
+        {!done && (hasScore || rec?.startedAt || (rec?.elapsedSeconds ?? 0) > 0) && (
+          <span className="lv tabular-nums">
             <i className="pub-dot" />
-            লাইভ
+            {rec?.paused ? `⏸ ${elapsedClock}` : elapsedClock || 'লাইভ'}
           </span>
         )}
       </div>
@@ -178,6 +277,11 @@ function DynamicMatchCard({
           📍 {def.venue}
         </div>
       )}
+      {(teamA || teamB) && (
+        <div className="text-[10px] text-cyan-300/85 text-center pt-1 font-medium">
+          লাইনআপ ও মাঠ দেখুন →
+        </div>
+      )}
     </div>
   );
 }
@@ -194,7 +298,15 @@ export default function DynamicTournamentView({
   const [celebration, setCelebration] = useState<CelebrationEvent | null>(null);
   const [viewMode, setViewMode] = useState<'bracket' | 'cards'>('bracket');
   const [selectedRound, setSelectedRound] = useState<number | 'all'>('all');
+  const [selectedMatchNo, setSelectedMatchNo] = useState<number | null>(null);
+  const [modalTab, setModalTab] = useState<'pitch' | 'timeline'>('pitch');
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const prevMatchesRef = useRef<Record<number, MatchRecord> | null>(null);
+
+  useEffect(() => {
+    const t = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, []);
   const lastUpdatedAtRef = useRef<string | null>(null);
   const bracketWrapRef = useRef<HTMLDivElement>(null);
   const bracketContentRef = useRef<HTMLDivElement>(null);
@@ -566,6 +678,8 @@ export default function DynamicTournamentView({
                       def={def}
                       state={state}
                       isFinal={def.matchNo === finalMatchNo}
+                      nowMs={nowMs}
+                      onInspect={setSelectedMatchNo}
                     />
                   ))}
                 </div>
@@ -654,6 +768,8 @@ export default function DynamicTournamentView({
                           def={def}
                           state={state}
                           isFinal={false}
+                          nowMs={nowMs}
+                          onInspect={setSelectedMatchNo}
                         />
                       ))}
                     </div>
@@ -680,7 +796,13 @@ export default function DynamicTournamentView({
 
                     {finalRound.matches.map((def) => (
                       <div key={def.matchNo} className="w-full">
-                        <DynamicMatchCard def={def} state={state} isFinal />
+                        <DynamicMatchCard
+                          def={def}
+                          state={state}
+                          isFinal
+                          nowMs={nowMs}
+                          onInspect={setSelectedMatchNo}
+                        />
                       </div>
                     ))}
 
@@ -706,6 +828,8 @@ export default function DynamicTournamentView({
                           def={def}
                           state={state}
                           isFinal={false}
+                          nowMs={nowMs}
+                          onInspect={setSelectedMatchNo}
                         />
                       ))}
                     </div>
@@ -717,6 +841,413 @@ export default function DynamicTournamentView({
         })()}
       </main>
       )}
+
+      {/* Top Scorers Leaderboard */}
+      {(() => {
+        const scorers = getTournamentTopScorers(state);
+        if (scorers.length === 0) return null;
+        return (
+          <section className="max-w-[960px] w-full mx-auto px-4 sm:px-6 pb-8">
+            <div className="rounded-2xl border border-white/12 bg-[#0e142d]/85 p-4 sm:p-6 space-y-3">
+              <div className="flex items-center justify-between border-b border-white/10 pb-2.5">
+                <h2 className="font-bangla-display text-base sm:text-lg font-bold text-[#ffcf4a]">
+                  ⚽ সর্বোচ্চ গোলদাতা
+                </h2>
+                <span className="text-xs text-[#8d97c4]">টুর্নামেন্ট গোল সংখ্যা</span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                {scorers.slice(0, 9).map((item, idx) => (
+                  <div
+                    key={`${item.team.id}:${item.player.id}`}
+                    className="flex items-center justify-between gap-2 rounded-xl bg-white/[0.04] border border-white/10 px-3 py-2 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-semibold text-white truncate">
+                        {toBn(idx + 1)}. #{toBn(item.player.jerseyNo)} {item.player.name}
+                      </div>
+                      <div className="text-[11px] text-[#8d97c4] truncate">{item.team.name}</div>
+                    </div>
+                    <span className="shrink-0 px-2.5 py-1 rounded-lg bg-[#ffcf4a]/15 text-[#ffcf4a] font-bold tabular-nums">
+                      {toBn(item.goals)} গোল
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+        );
+      })()}
+
+      {/* Match Details & Playing Lineup Modal */}
+      {selectedMatchNo !== null && (() => {
+        const def = state.bracket.find((b) => b.matchNo === selectedMatchNo);
+        if (!def) return null;
+        const [teamAId, teamBId] = resolveDynamicMatchTeams(
+          def.matchNo,
+          state.bracket,
+          state.matches
+        );
+        const teamA = teamAId ? state.teams[teamAId] ?? null : null;
+        const teamB = teamBId ? state.teams[teamBId] ?? null : null;
+        const rec = state.matches[def.matchNo];
+        const elapsed = getMatchElapsedMinutes(rec, nowMs);
+        const elapsedClock = getMatchElapsedClock(rec, nowMs, state.halfMinutes ?? 45);
+        const statsA = getTeamMatchPlayerStats(teamA, rec?.lineupA, rec?.events, elapsed);
+        const statsB = getTeamMatchPlayerStats(teamB, rec?.lineupB, rec?.events, elapsed);
+
+        return (
+          <div
+            onClick={() => setSelectedMatchNo(null)}
+            className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[#040714]/80 backdrop-blur-md"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-3xl max-h-[88vh] overflow-y-auto rounded-3xl border border-white/15 bg-[#0b1128] p-5 sm:p-6 space-y-5 shadow-2xl"
+            >
+              <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
+                <div>
+                  <div className="text-xs font-semibold text-[#ffcf4a]">
+                    ম্যাচ {toBn(def.matchNo)} · {def.roundLabel}
+                  </div>
+                  <div className="text-xs text-[#8d97c4] mt-0.5">
+                    {def.date ? formatMatchDate(def.date) : ''}
+                    {def.date && def.time ? ', ' : ''}
+                    {def.time ? formatMatchTime(def.time) : ''}
+                    {def.venue ? ` · 📍 ${def.venue}` : ''}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedMatchNo(null)}
+                  className="p-2 rounded-xl bg-white/[0.06] text-white hover:bg-white/10 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-4 flex items-center justify-between gap-3 text-center">
+                <div className="flex-1 font-bangla-display text-sm sm:text-base font-bold text-white truncate">
+                  {teamA?.name ?? 'অনির্ধারিত'}
+                </div>
+                <div className="px-4 py-1.5 rounded-xl bg-[#060a1a] border border-white/15 shrink-0 space-y-0.5">
+                  <div className="text-xl sm:text-2xl font-extrabold text-[#ffcf4a] tabular-nums">
+                    {isValidScore(rec?.sa) && isValidScore(rec?.sb)
+                      ? `${toBn(rec!.sa!)} - ${toBn(rec!.sb!)}`
+                      : 'বনাম'}
+                  </div>
+                  {(elapsed > 0 || elapsedClock) && (
+                    <div className="text-[11px] font-semibold text-emerald-300 inline-flex items-center gap-1 tabular-nums">
+                      <Clock className="w-3 h-3" />
+                      {rec?.done
+                        ? `শেষ (${elapsedClock || `${toBn(elapsed)}'`})`
+                        : rec?.paused
+                          ? `বিরতি ${elapsedClock}`
+                          : `চলছে ${elapsedClock}`}
+                    </div>
+                  )}
+                </div>
+                <div className="flex-1 font-bangla-display text-sm sm:text-base font-bold text-white truncate">
+                  {teamB?.name ?? 'অনির্ধারিত'}
+                </div>
+              </div>
+
+              {/* Modal Tabs: Lineup Pitch vs Timeline */}
+              <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-white/[0.05] border border-white/10">
+                <button
+                  type="button"
+                  onClick={() => setModalTab('pitch')}
+                  className={`min-h-[38px] rounded-lg text-xs font-semibold cursor-pointer ${
+                    modalTab === 'pitch'
+                      ? 'bg-emerald-500 text-slate-950'
+                      : 'text-[#8d97c4] hover:text-white'
+                  }`}
+                >
+                  লাইনআপ (মাঠ)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setModalTab('timeline')}
+                  className={`min-h-[38px] rounded-lg text-xs font-semibold cursor-pointer ${
+                    modalTab === 'timeline'
+                      ? 'bg-emerald-500 text-slate-950'
+                      : 'text-[#8d97c4] hover:text-white'
+                  }`}
+                >
+                  টাইমলাইন ও মিনিট
+                </button>
+              </div>
+
+              {modalTab === 'pitch' ? (
+                (() => {
+                  const playingA = statsA.filter((s) => s.status === 'playing');
+                  const playingB = statsB.filter((s) => s.status === 'playing');
+                  const benchA = statsA.filter((s) => s.status !== 'playing');
+                  const benchB = statsB.filter((s) => s.status !== 'playing');
+                  const formA = getFormationLabel(playingA);
+                  const formB = getFormationLabel(playingB);
+
+                  const rowsA = (['GK', 'DEF', 'MID', 'FWD'] as const)
+                    .map((pos) => ({
+                      pos,
+                      players: sortLinePlayers(
+                        playingA.filter((s) => getPitchLine(s.player.position) === pos)
+                      ),
+                    }))
+                    .filter((r) => r.players.length > 0);
+
+                  const rowsB = (['FWD', 'MID', 'DEF', 'GK'] as const)
+                    .map((pos) => ({
+                      pos,
+                      players: sortLinePlayers(
+                        playingB.filter((s) => getPitchLine(s.player.position) === pos)
+                      ),
+                    }))
+                    .filter((r) => r.players.length > 0);
+
+                  return (
+                    <div className="space-y-4">
+                      {/* Green Football Pitch */}
+                      <div
+                        className="relative rounded-2xl overflow-hidden border-2 border-white/30 shadow-xl"
+                        style={{
+                          background:
+                            'repeating-linear-gradient(180deg, #2d6a3e 0px, #2d6a3e 36px, #275e36 36px, #275e36 72px)',
+                        }}
+                      >
+                        {/* Top Team Header */}
+                        <div className="relative z-10 flex items-center justify-between px-3.5 py-2 bg-black/35 border-b border-white/20">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <TeamBadge team={teamA} />
+                            <span className="text-xs sm:text-sm font-bold text-white truncate">
+                              {teamA?.name ?? 'দল ১'}
+                            </span>
+                          </div>
+                          {formA && (
+                            <span className="px-2 py-0.5 rounded-full bg-emerald-950/80 border border-white/20 text-[11px] font-bold text-emerald-200 shrink-0">
+                              {formA}
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Top Penalty Box */}
+                        <div className="relative min-h-[210px] py-4 px-2 flex flex-col justify-around gap-3 border-b-2 border-white/35">
+                          <div
+                            aria-hidden="true"
+                            className="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2 w-44 sm:w-56 h-16 border-x-2 border-b-2 border-white/30"
+                          />
+                          {rowsA.length === 0 ? (
+                            <div className="text-center text-xs text-white/75 py-8">
+                              খেলোয়াড় এখনো যোগ করা হয়নি
+                            </div>
+                          ) : (
+                            rowsA.map((row) => (
+                              <div
+                                key={row.pos}
+                                className="relative z-10 flex items-center justify-around gap-1 flex-wrap"
+                              >
+                                {row.players.map((st) => (
+                                  <PitchPlayerNode
+                                    key={st.player.id}
+                                    stat={st}
+                                    hue={teamA?.hue ?? 200}
+                                  />
+                                ))}
+                              </div>
+                            ))
+                          )}
+                        </div>
+
+                        {/* Center Circle */}
+                        <div
+                          aria-hidden="true"
+                          className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-24 h-24 rounded-full border-2 border-white/30"
+                        />
+
+                        {/* Bottom Half (Team B) */}
+                        <div className="relative min-h-[210px] py-4 px-2 flex flex-col justify-around gap-3">
+                          <div
+                            aria-hidden="true"
+                            className="pointer-events-none absolute bottom-0 left-1/2 -translate-x-1/2 w-44 sm:w-56 h-16 border-x-2 border-t-2 border-white/30"
+                          />
+                          {rowsB.length === 0 ? (
+                            <div className="text-center text-xs text-white/75 py-8">
+                              খেলোয়াড় এখনো যোগ করা হয়নি
+                            </div>
+                          ) : (
+                            rowsB.map((row) => (
+                              <div
+                                key={row.pos}
+                                className="relative z-10 flex items-center justify-around gap-1 flex-wrap"
+                              >
+                                {row.players.map((st) => (
+                                  <PitchPlayerNode
+                                    key={st.player.id}
+                                    stat={st}
+                                    hue={teamB?.hue ?? 340}
+                                  />
+                                ))}
+                              </div>
+                            ))
+                          )}
+                        </div>
+
+                        {/* Bottom Team Header */}
+                        <div className="relative z-10 flex items-center justify-between px-3.5 py-2 bg-black/35 border-t border-white/20">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <TeamBadge team={teamB} />
+                            <span className="text-xs sm:text-sm font-bold text-white truncate">
+                              {teamB?.name ?? 'দল ২'}
+                            </span>
+                          </div>
+                          {formB && (
+                            <span className="px-2 py-0.5 rounded-full bg-emerald-950/80 border border-white/20 text-[11px] font-bold text-emerald-200 shrink-0">
+                              {formB}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Bench & Substituted Out Section (just like reference image) */}
+                      {(benchA.length > 0 || benchB.length > 0) && (
+                        <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 space-y-3">
+                          <div className="text-center text-xs font-bold text-white uppercase tracking-wider">
+                            বেঞ্চ ও সাবস্টিটিউট
+                          </div>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            {[
+                              { team: teamA, list: benchA },
+                              { team: teamB, list: benchB },
+                            ].map(({ team, list }, idx) => (
+                              <div key={team?.id ?? idx} className="space-y-1.5">
+                                <div className="text-[11px] font-semibold text-[#8d97c4] border-b border-white/10 pb-1">
+                                  {team?.name ?? 'দল'}
+                                </div>
+                                {list.length === 0 ? (
+                                  <div className="text-[11px] text-[#8d97c4]">কেউ নেই</div>
+                                ) : (
+                                  list.map((st) => (
+                                    <div
+                                      key={st.player.id}
+                                      className="flex items-center justify-between gap-2 text-xs bg-white/[0.04] rounded-lg px-2.5 py-1.5"
+                                    >
+                                      <span className="truncate text-slate-200">
+                                        <b className="text-cyan-300 mr-1">
+                                          #{toBn(st.player.jerseyNo)}
+                                        </b>
+                                        {st.player.name}
+                                        <span className="ml-1.5 text-[10px] text-[#8d97c4]">
+                                          ({st.player.position ?? 'MID'})
+                                        </span>
+                                      </span>
+                                      <span className="shrink-0 text-[10px] font-semibold">
+                                        {st.status === 'subbed_out' ? (
+                                          <span className="text-amber-300">
+                                            ↓ {toBn(st.subOutMinute ?? 0)}&apos; ({toBn(st.minutesPlayed)}&apos;)
+                                          </span>
+                                        ) : st.status === 'red' ? (
+                                          <span className="text-rose-300">🟥 লাল কার্ড</span>
+                                        ) : (
+                                          <span className="text-[#8d97c4]">বেঞ্চ</span>
+                                        )}
+                                      </span>
+                                    </div>
+                                  ))
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()
+              ) : (
+                <div className="space-y-4">
+                  {/* Timeline & Player Minutes */}
+                  {(rec?.events ?? []).length > 0 && (
+                    <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-3.5 space-y-2">
+                      <div className="text-xs font-semibold text-[#ffcf4a]">ম্যাচ ইভেন্ট টাইমলাইন</div>
+                      <div className="space-y-1.5">
+                        {(rec?.events ?? []).map((ev) => {
+                          const t = state.teams[ev.teamId];
+                          const p = t?.players?.find((x) => x.id === ev.playerId);
+                          const pIn = ev.inPlayerId
+                            ? t?.players?.find((x) => x.id === ev.inPlayerId)
+                            : undefined;
+                          const icon =
+                            ev.type === 'goal'
+                              ? '⚽ গোল'
+                              : ev.type === 'yellow'
+                                ? '🟨 হলুদ কার্ড'
+                                : ev.type === 'red'
+                                  ? '🟥 লাল কার্ড'
+                                  : '🔄 সাব';
+                          return (
+                            <div
+                              key={ev.id}
+                              className="flex items-center justify-between gap-2 text-xs bg-white/[0.04] rounded-lg px-3 py-1.5"
+                            >
+                              <span className="text-slate-200">
+                                <b className="text-cyan-300 mr-1.5">{toBn(ev.minute)}&apos;</b>
+                                <span className="mr-1.5">{icon}</span>· {t?.short} ·{' '}
+                                {ev.type === 'sub'
+                                  ? `আউট: #${p?.jerseyNo ?? ''} ${p?.name ?? ''} → ইন: #${pIn?.jerseyNo ?? ''} ${pIn?.name ?? ''}`
+                                  : `#${p?.jerseyNo ?? ''} ${p?.name ?? ''}`}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    {[
+                      { team: teamA, stats: statsA },
+                      { team: teamB, stats: statsB },
+                    ].map(({ team, stats }, i) => (
+                      <div
+                        key={team?.id ?? i}
+                        className="rounded-2xl border border-white/10 bg-white/[0.03] p-3.5 space-y-2"
+                      >
+                        <div className="text-xs font-bold text-white inline-flex items-center gap-1.5">
+                          <Users className="w-3.5 h-3.5 text-cyan-300" />
+                          {team?.name ?? 'দল'}
+                        </div>
+                        {stats.length === 0 ? (
+                          <div className="text-xs text-[#8d97c4]">খেলোয়াড় নেই।</div>
+                        ) : (
+                          <div className="space-y-1.5 max-h-60 overflow-y-auto pr-1">
+                            {stats.map((st) => (
+                              <div
+                                key={st.player.id}
+                                className="flex items-center justify-between gap-2 rounded-lg bg-white/[0.04] px-2.5 py-1.5 text-xs"
+                              >
+                                <span className="truncate text-slate-100">
+                                  <b className="text-cyan-300 mr-1">
+                                    #{toBn(st.player.jerseyNo)}
+                                  </b>
+                                  {st.player.name}
+                                </span>
+                                <span className="shrink-0 text-[11px] text-[#8d97c4] tabular-nums">
+                                  {st.goals > 0 ? `⚽${toBn(st.goals)} ` : ''}
+                                  {st.yellowCards > 0 ? '🟨 ' : ''}
+                                  {st.redCards > 0 ? '🟥 ' : ''}
+                                  {st.minutesPlayed > 0 ? `${toBn(st.minutesPlayed)}'` : 'বেঞ্চ'}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })()}
 
       <footer className="mt-8 border-t border-white/10 bg-[#060a1a]/90 backdrop-blur-md">
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#8d97c4]">

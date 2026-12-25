@@ -3,7 +3,9 @@ import type {
   DynamicMatchSource,
   DynamicTournamentState,
   DynamicTournamentSummary,
+  MatchEventItem,
   MatchRecord,
+  PlayerPosition,
   ScheduleDay,
   UserProfile,
 } from '../src/types/tournament.ts';
@@ -11,6 +13,7 @@ import {
   createInitialTeams,
   generateDynamicBracket,
   getDynamicWinnerTeamId,
+  getMatchElapsedSeconds,
   resolveDynamicMatchTeams,
 } from '../src/utils/dynamicBracket.ts';
 import { ensureDbSchema, getDbPool, isDatabaseConfigured } from './db.ts';
@@ -205,6 +208,7 @@ export async function createDynamicTournament(
     subtitle: (input.subtitle || '').trim().slice(0, 120) || `${teamCount} দলের নকআউট টুর্নামেন্ট`,
     venue: (input.venue || '').trim().slice(0, 120) || 'নির্ধারিত ভেন্যু',
     venues: (input.venue || '').trim() ? [(input.venue || '').trim().slice(0, 120)] : ['নির্ধারিত ভেন্যু'],
+    halfMinutes: 45,
     teamCount,
     teams,
     matches: {},
@@ -352,6 +356,12 @@ export async function updateDynamicMatch(
       }
     }
 
+    const prevRec = state.matches[matchNo];
+    const finalSeconds = done
+      ? getMatchElapsedSeconds(prevRec)
+      : prevRec?.elapsedSeconds ?? 0;
+    const endedMinute = done ? Math.max(1, Math.floor(finalSeconds / 60) + 1) : null;
+
     state.matches[matchNo] = {
       sa,
       sb,
@@ -359,6 +369,14 @@ export async function updateDynamicMatch(
       pb: sa === sb ? pb : null,
       done,
       w: sa === sb ? w : null,
+      startedAt: done ? null : prevRec?.startedAt ?? null,
+      endedMinute,
+      paused: done ? false : prevRec?.paused ?? false,
+      elapsedSeconds: finalSeconds,
+      period: done ? 'FT' : prevRec?.period,
+      lineupA: prevRec?.lineupA,
+      lineupB: prevRec?.lineupB,
+      events: prevRec?.events ?? [],
     };
   }
 
@@ -443,6 +461,7 @@ export async function updateDynamicSettings(
     subtitle?: string;
     venue?: string;
     venues?: string[];
+    halfMinutes?: number;
     schedule?: ScheduleDay[];
   }
 ): Promise<{ ok: true; tournament: DynamicTournamentState } | { ok: false; error: string }> {
@@ -460,6 +479,9 @@ export async function updateDynamicSettings(
   }
   if (typeof input.venue === 'string') {
     state.venue = input.venue.trim().slice(0, 120);
+  }
+  if (typeof input.halfMinutes === 'number' && Number.isFinite(input.halfMinutes)) {
+    state.halfMinutes = Math.max(5, Math.min(60, Math.floor(input.halfMinutes)));
   }
   if (Array.isArray(input.venues)) {
     const unique = new Set<string>();
@@ -637,5 +659,406 @@ export async function deleteDynamicMatch(
 
   state.bracket.splice(idx, 1);
   delete state.matches[matchNo];
+  return { ok: true, tournament: await saveDynamicTournament(state) };
+}
+
+export async function addDynamicTeamPlayer(
+  slug: string,
+  userId: string,
+  teamId: string,
+  input: { name: string; jerseyNo: number; position?: PlayerPosition }
+): Promise<{ ok: true; tournament: DynamicTournamentState } | { ok: false; error: string }> {
+  const state = await getDynamicTournamentBySlug(slug);
+  if (!state) return { ok: false, error: 'টুর্নামেন্ট পাওয়া যায়নি।' };
+  if (state.ownerId !== userId) {
+    return { ok: false, error: 'আপনার এই টুর্নামেন্ট এডিট করার অনুমতি নেই।' };
+  }
+  const team = state.teams[teamId];
+  if (!team) return { ok: false, error: 'দলটি পাওয়া যায়নি।' };
+
+  const players = team.players ?? [];
+  if (players.length >= 20) {
+    return { ok: false, error: 'একটি দলে সর্বোচ্চ ২০ জন খেলোয়াড় যোগ করা যাবে।' };
+  }
+  const name = (input.name || '').trim();
+  if (name.length < 1 || name.length > 60) {
+    return { ok: false, error: 'খেলোয়াড়ের নাম ১ থেকে ৬০ অক্ষরের মধ্যে হতে হবে।' };
+  }
+  const jerseyNo = Math.floor(Number(input.jerseyNo));
+  if (!Number.isFinite(jerseyNo) || jerseyNo < 0 || jerseyNo > 99) {
+    return { ok: false, error: 'জার্সি নম্বর ০ থেকে ৯৯-এর মধ্যে হতে হবে।' };
+  }
+  if (players.some((p) => p.jerseyNo === jerseyNo)) {
+    return { ok: false, error: `এই দলে #${jerseyNo} জার্সি নম্বর আগেই আছে।` };
+  }
+
+  const ALLOWED_POSITIONS = new Set<PlayerPosition>([
+    'GK',
+    'LB',
+    'CB',
+    'RB',
+    'CDM',
+    'CM',
+    'CAM',
+    'LW',
+    'ST',
+    'RW',
+    'DEF',
+    'MID',
+    'FWD',
+  ]);
+  const pos: PlayerPosition =
+    input.position && ALLOWED_POSITIONS.has(input.position) ? input.position : 'CM';
+
+  team.players = [...players, { id: crypto.randomUUID().slice(0, 8), name, jerseyNo, position: pos }];
+  return { ok: true, tournament: await saveDynamicTournament(state) };
+}
+
+export async function removeDynamicTeamPlayer(
+  slug: string,
+  userId: string,
+  teamId: string,
+  playerId: string
+): Promise<{ ok: true; tournament: DynamicTournamentState } | { ok: false; error: string }> {
+  const state = await getDynamicTournamentBySlug(slug);
+  if (!state) return { ok: false, error: 'টুর্নামেন্ট পাওয়া যায়নি।' };
+  if (state.ownerId !== userId) {
+    return { ok: false, error: 'আপনার এই টুর্নামেন্ট এডিট করার অনুমতি নেই।' };
+  }
+  const team = state.teams[teamId];
+  if (!team) return { ok: false, error: 'দলটি পাওয়া যায়নি।' };
+
+  team.players = (team.players ?? []).filter((p) => p.id !== playerId);
+  return { ok: true, tournament: await saveDynamicTournament(state) };
+}
+
+export async function startDynamicMatch(
+  slug: string,
+  userId: string,
+  matchNo: number,
+  lineup?: { lineupA?: string[]; lineupB?: string[] }
+): Promise<{ ok: true; tournament: DynamicTournamentState } | { ok: false; error: string }> {
+  const state = await getDynamicTournamentBySlug(slug);
+  if (!state) return { ok: false, error: 'টুর্নামেন্ট পাওয়া যায়নি।' };
+  if (state.ownerId !== userId) {
+    return { ok: false, error: 'আপনার এই টুর্নামেন্ট এডিট করার অনুমতি নেই।' };
+  }
+  const resolved = resolveDynamicMatchTeams(matchNo, state.bracket, state.matches);
+  if (!resolved[0] || !resolved[1]) {
+    return { ok: false, error: 'এই ম্যাচের দুই দল এখনো নির্ধারিত হয়নি।' };
+  }
+
+  const prev = state.matches[matchNo];
+  const teamA = state.teams[resolved[0]];
+  const teamB = state.teams[resolved[1]];
+  const defaultLineupA = (teamA?.players ?? []).slice(0, 11).map((p) => p.id);
+  const defaultLineupB = (teamB?.players ?? []).slice(0, 11).map((p) => p.id);
+
+  state.matches[matchNo] = {
+    sa: prev?.sa ?? 0,
+    sb: prev?.sb ?? 0,
+    pa: prev?.pa ?? null,
+    pb: prev?.pb ?? null,
+    done: false,
+    w: null,
+    startedAt: prev?.startedAt ?? new Date().toISOString(),
+    endedMinute: null,
+    paused: false,
+    elapsedSeconds: prev?.elapsedSeconds ?? 0,
+    period: prev?.period ?? '1H',
+    lineupA: lineup?.lineupA ?? prev?.lineupA ?? defaultLineupA,
+    lineupB: lineup?.lineupB ?? prev?.lineupB ?? defaultLineupB,
+    events: prev?.events ?? [],
+  };
+
+  return { ok: true, tournament: await saveDynamicTournament(state) };
+}
+
+export async function setDynamicMatchLineup(
+  slug: string,
+  userId: string,
+  matchNo: number,
+  lineup: { lineupA?: string[]; lineupB?: string[] }
+): Promise<{ ok: true; tournament: DynamicTournamentState } | { ok: false; error: string }> {
+  const state = await getDynamicTournamentBySlug(slug);
+  if (!state) return { ok: false, error: 'টুর্নামেন্ট পাওয়া যায়নি।' };
+  if (state.ownerId !== userId) {
+    return { ok: false, error: 'আপনার এই টুর্নামেন্ট এডিট করার অনুমতি নেই।' };
+  }
+  const prev = state.matches[matchNo];
+  state.matches[matchNo] = {
+    sa: prev?.sa ?? 0,
+    sb: prev?.sb ?? 0,
+    pa: prev?.pa ?? null,
+    pb: prev?.pb ?? null,
+    done: prev?.done ?? false,
+    w: prev?.w ?? null,
+    startedAt: prev?.startedAt ?? null,
+    endedMinute: prev?.endedMinute ?? null,
+    lineupA: Array.isArray(lineup.lineupA) ? lineup.lineupA.slice(0, 20) : prev?.lineupA,
+    lineupB: Array.isArray(lineup.lineupB) ? lineup.lineupB.slice(0, 20) : prev?.lineupB,
+    events: prev?.events ?? [],
+  };
+  return { ok: true, tournament: await saveDynamicTournament(state) };
+}
+
+export async function addDynamicMatchEvent(
+  slug: string,
+  userId: string,
+  matchNo: number,
+  input: {
+    type: 'goal' | 'yellow' | 'red' | 'sub';
+    teamId: string;
+    minute: number;
+    playerId: string;
+    inPlayerId?: string;
+  }
+): Promise<{ ok: true; tournament: DynamicTournamentState } | { ok: false; error: string }> {
+  const state = await getDynamicTournamentBySlug(slug);
+  if (!state) return { ok: false, error: 'টুর্নামেন্ট পাওয়া যায়নি।' };
+  if (state.ownerId !== userId) {
+    return { ok: false, error: 'আপনার এই টুর্নামেন্ট এডিট করার অনুমতি নেই।' };
+  }
+  const resolved = resolveDynamicMatchTeams(matchNo, state.bracket, state.matches);
+  if (!resolved[0] || !resolved[1]) {
+    return { ok: false, error: 'এই ম্যাচের দুই দল এখনো নির্ধারিত হয়নি।' };
+  }
+  if (input.teamId !== resolved[0] && input.teamId !== resolved[1]) {
+    return { ok: false, error: 'অবৈধ দল।' };
+  }
+  const team = state.teams[input.teamId];
+  const playerExists = (team?.players ?? []).some((p) => p.id === input.playerId);
+  if (!playerExists) {
+    return { ok: false, error: 'খেলোয়াড় নির্বাচন করুন।' };
+  }
+  if (input.type === 'sub') {
+    const inExists = (team?.players ?? []).some((p) => p.id === input.inPlayerId);
+    if (!inExists || input.inPlayerId === input.playerId) {
+      return { ok: false, error: 'সঠিক ইন এবং আউট খেলোয়াড় নির্বাচন করুন।' };
+    }
+  }
+  const minute = Math.max(0, Math.min(150, Math.floor(Number(input.minute) || 1)));
+
+  const prev = state.matches[matchNo];
+  let sa = prev?.sa ?? 0;
+  let sb = prev?.sb ?? 0;
+  if (input.type === 'goal') {
+    if (input.teamId === resolved[0]) sa += 1;
+    else sb += 1;
+  }
+
+  const newEvent: MatchEventItem = {
+    id: crypto.randomUUID().slice(0, 8),
+    type: input.type,
+    teamId: input.teamId,
+    minute,
+    playerId: input.playerId,
+    ...(input.type === 'sub' && input.inPlayerId ? { inPlayerId: input.inPlayerId } : {}),
+  };
+
+  state.matches[matchNo] = {
+    sa,
+    sb,
+    pa: prev?.pa ?? null,
+    pb: prev?.pb ?? null,
+    done: prev?.done ?? false,
+    w: prev?.w ?? null,
+    startedAt: prev?.startedAt ?? new Date().toISOString(),
+    endedMinute: prev?.endedMinute ?? null,
+    lineupA: prev?.lineupA,
+    lineupB: prev?.lineupB,
+    events: [...(prev?.events ?? []), newEvent],
+  };
+
+  return { ok: true, tournament: await saveDynamicTournament(state) };
+}
+
+export async function removeDynamicMatchEvent(
+  slug: string,
+  userId: string,
+  matchNo: number,
+  eventId: string
+): Promise<{ ok: true; tournament: DynamicTournamentState } | { ok: false; error: string }> {
+  const state = await getDynamicTournamentBySlug(slug);
+  if (!state) return { ok: false, error: 'টুর্নামেন্ট পাওয়া যায়নি।' };
+  if (state.ownerId !== userId) {
+    return { ok: false, error: 'আপনার এই টুর্নামেন্ট এডিট করার অনুমতি নেই।' };
+  }
+  const rec = state.matches[matchNo];
+  if (!rec) return { ok: false, error: 'ম্যাচ রেকর্ড পাওয়া যায়নি।' };
+  const resolved = resolveDynamicMatchTeams(matchNo, state.bracket, state.matches);
+  const target = (rec.events ?? []).find((e) => e.id === eventId);
+  if (target && target.type === 'goal') {
+    if (target.teamId === resolved[0]) rec.sa = Math.max(0, (rec.sa ?? 0) - 1);
+    else if (target.teamId === resolved[1]) rec.sb = Math.max(0, (rec.sb ?? 0) - 1);
+  }
+  rec.events = (rec.events ?? []).filter((e) => e.id !== eventId);
+  return { ok: true, tournament: await saveDynamicTournament(state) };
+}
+
+export async function togglePauseDynamicMatch(
+  slug: string,
+  userId: string,
+  matchNo: number,
+  pause: boolean
+): Promise<{ ok: true; tournament: DynamicTournamentState } | { ok: false; error: string }> {
+  const state = await getDynamicTournamentBySlug(slug);
+  if (!state) return { ok: false, error: 'টুর্নামেন্ট পাওয়া যায়নি।' };
+  if (state.ownerId !== userId) {
+    return { ok: false, error: 'আপনার এই টুর্নামেন্ট এডিট করার অনুমতি নেই।' };
+  }
+  const prev = state.matches[matchNo];
+  if (!prev || (!prev.startedAt && !prev.elapsedSeconds)) {
+    return { ok: false, error: 'ম্যাচ এখনো শুরু হয়নি।' };
+  }
+  if (prev.done) {
+    return { ok: false, error: 'সম্পন্ন ম্যাচের সময় পরিবর্তন করা যাবে না।' };
+  }
+
+  if (pause) {
+    const totalSec = getMatchElapsedSeconds(prev);
+    state.matches[matchNo] = {
+      ...prev,
+      paused: true,
+      elapsedSeconds: totalSec,
+      startedAt: null,
+    };
+  } else {
+    state.matches[matchNo] = {
+      ...prev,
+      paused: false,
+      elapsedSeconds: prev.elapsedSeconds ?? 0,
+      startedAt: new Date().toISOString(),
+    };
+  }
+  return { ok: true, tournament: await saveDynamicTournament(state) };
+}
+
+export async function updateDynamicTeamPlayer(
+  slug: string,
+  userId: string,
+  teamId: string,
+  playerId: string,
+  input: { name?: string; jerseyNo?: number; position?: PlayerPosition }
+): Promise<{ ok: true; tournament: DynamicTournamentState } | { ok: false; error: string }> {
+  const state = await getDynamicTournamentBySlug(slug);
+  if (!state) return { ok: false, error: 'টুর্নামেন্ট পাওয়া যায়নি।' };
+  if (state.ownerId !== userId) {
+    return { ok: false, error: 'আপনার এই টুর্নামেন্ট এডিট করার অনুমতি নেই।' };
+  }
+  const team = state.teams[teamId];
+  if (!team) return { ok: false, error: 'দলটি পাওয়া যায়নি।' };
+
+  const players = team.players ?? [];
+  const idx = players.findIndex((p) => p.id === playerId);
+  if (idx === -1) return { ok: false, error: 'খেলোয়াড় পাওয়া যায়নি।' };
+
+  const current = players[idx];
+  const name = typeof input.name === 'string' ? input.name.trim() : current.name;
+  if (name.length < 1 || name.length > 60) {
+    return { ok: false, error: 'খেলোয়াড়ের নাম ১ থেকে ৬০ অক্ষরের মধ্যে হতে হবে।' };
+  }
+  const jerseyNo =
+    input.jerseyNo !== undefined ? Math.floor(Number(input.jerseyNo)) : current.jerseyNo;
+  if (!Number.isFinite(jerseyNo) || jerseyNo < 0 || jerseyNo > 99) {
+    return { ok: false, error: 'জার্সি নম্বর ০ থেকে ৯৯-এর মধ্যে হতে হবে।' };
+  }
+  if (players.some((p) => p.id !== playerId && p.jerseyNo === jerseyNo)) {
+    return { ok: false, error: `এই দলে #${jerseyNo} জার্সি নম্বর আগেই আছে।` };
+  }
+
+  const ALLOWED = new Set<PlayerPosition>([
+    'GK',
+    'LB',
+    'CB',
+    'RB',
+    'CDM',
+    'CM',
+    'CAM',
+    'LW',
+    'ST',
+    'RW',
+    'DEF',
+    'MID',
+    'FWD',
+  ]);
+  const position =
+    input.position && ALLOWED.has(input.position) ? input.position : current.position ?? 'CM';
+
+  players[idx] = { ...current, name, jerseyNo, position };
+  team.players = players;
+  return { ok: true, tournament: await saveDynamicTournament(state) };
+}
+
+export async function setDynamicMatchPeriod(
+  slug: string,
+  userId: string,
+  matchNo: number,
+  period: '1H' | 'HT' | '2H'
+): Promise<{ ok: true; tournament: DynamicTournamentState } | { ok: false; error: string }> {
+  const state = await getDynamicTournamentBySlug(slug);
+  if (!state) return { ok: false, error: 'টুর্নামেন্ট পাওয়া যায়নি।' };
+  if (state.ownerId !== userId) {
+    return { ok: false, error: 'আপনার এই টুর্নামেন্ট এডিট করার অনুমতি নেই।' };
+  }
+  const resolved = resolveDynamicMatchTeams(matchNo, state.bracket, state.matches);
+  if (!resolved[0] || !resolved[1]) {
+    return { ok: false, error: 'এই ম্যাচের দুই দল এখনো নির্ধারিত হয়নি।' };
+  }
+  const prev = state.matches[matchNo];
+  const halfSec = Math.max(5, Math.min(60, Math.floor(state.halfMinutes ?? 45))) * 60;
+
+  if (period === 'HT') {
+    state.matches[matchNo] = {
+      sa: prev?.sa ?? 0,
+      sb: prev?.sb ?? 0,
+      pa: prev?.pa ?? null,
+      pb: prev?.pb ?? null,
+      done: false,
+      w: null,
+      startedAt: null,
+      endedMinute: null,
+      paused: true,
+      elapsedSeconds: halfSec,
+      period: 'HT',
+      lineupA: prev?.lineupA,
+      lineupB: prev?.lineupB,
+      events: prev?.events ?? [],
+    };
+  } else if (period === '2H') {
+    state.matches[matchNo] = {
+      sa: prev?.sa ?? 0,
+      sb: prev?.sb ?? 0,
+      pa: prev?.pa ?? null,
+      pb: prev?.pb ?? null,
+      done: false,
+      w: null,
+      startedAt: new Date().toISOString(),
+      endedMinute: null,
+      paused: false,
+      elapsedSeconds: halfSec,
+      period: '2H',
+      lineupA: prev?.lineupA,
+      lineupB: prev?.lineupB,
+      events: prev?.events ?? [],
+    };
+  } else {
+    state.matches[matchNo] = {
+      sa: prev?.sa ?? 0,
+      sb: prev?.sb ?? 0,
+      pa: prev?.pa ?? null,
+      pb: prev?.pb ?? null,
+      done: false,
+      w: null,
+      startedAt: new Date().toISOString(),
+      endedMinute: null,
+      paused: false,
+      elapsedSeconds: 0,
+      period: '1H',
+      lineupA: prev?.lineupA,
+      lineupB: prev?.lineupB,
+      events: prev?.events ?? [],
+    };
+  }
   return { ok: true, tournament: await saveDynamicTournament(state) };
 }

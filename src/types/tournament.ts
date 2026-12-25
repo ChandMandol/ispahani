@@ -1,9 +1,41 @@
+export type PlayerPosition =
+  | 'GK'
+  | 'LB'
+  | 'CB'
+  | 'RB'
+  | 'CDM'
+  | 'CM'
+  | 'CAM'
+  | 'LW'
+  | 'ST'
+  | 'RW'
+  | 'DEF'
+  | 'MID'
+  | 'FWD';
+
+export interface PlayerInfo {
+  id: string;
+  name: string;
+  jerseyNo: number;
+  position?: PlayerPosition;
+}
+
 export interface TeamInfo {
   id: string;
   name: string;
   short: string;
   hue: number;
   logo: string | null;
+  players?: PlayerInfo[];
+}
+
+export interface MatchEventItem {
+  id: string;
+  type: 'goal' | 'yellow' | 'red' | 'sub';
+  teamId: string;
+  minute: number;
+  playerId: string;
+  inPlayerId?: string;
 }
 
 export interface MatchRecord {
@@ -13,6 +45,14 @@ export interface MatchRecord {
   pb?: number | null;
   done: boolean;
   w: 0 | 1 | null;
+  startedAt?: string | null;
+  endedMinute?: number | null;
+  paused?: boolean;
+  elapsedSeconds?: number;
+  period?: '1H' | 'HT' | '2H' | 'FT';
+  lineupA?: string[];
+  lineupB?: string[];
+  events?: MatchEventItem[];
 }
 
 export interface ScheduleSlot {
@@ -88,6 +128,7 @@ export interface DynamicTournamentSummary {
   subtitle: string;
   venue: string;
   venues?: string[];
+  halfMinutes?: number;
   teamCount: number;
   createdAt: string;
   updatedAt: string;
@@ -102,6 +143,7 @@ export interface DynamicTournamentState {
   subtitle: string;
   venue: string;
   venues?: string[];
+  halfMinutes?: number;
   teamCount: number;
   teams: Record<string, TeamInfo>;
   matches: Record<number, MatchRecord>;
