@@ -305,7 +305,9 @@ function DynamicMatchCard({
             ? teamA.name
             : def.sourceA.type === 'winner'
               ? `বিজয়ী, ম্যাচ ${toBn(def.sourceA.matchNo)}`
-              : 'অনির্ধারিত'}
+              : def.sourceA.type === 'group_rank'
+                ? describeGroupRankSource(def.sourceA.groupId, def.sourceA.rank, state.groupConfig)
+                : 'অনির্ধারিত'}
         </span>
         {teamA && isValidScore(rec?.sa) && (
           <span className="pub-sc">

@@ -336,5 +336,7 @@ export function describeGroupRankSource(
   groupConfig?: GroupConfig
 ): string {
   const groupName = groupConfig?.groups.find((g) => g.id === groupId)?.name ?? groupId;
-  return `${groupName} (${toBn(rank)}ম)`;
+  const ord =
+    rank === 1 ? '১ম' : rank === 2 ? '২য়' : rank === 3 ? '৩য়' : rank === 4 ? '৪র্থ' : `${toBn(rank)}ম`;
+  return `${groupName} (${ord})`;
 }
