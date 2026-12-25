@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowLeft,
   Check,
@@ -7,11 +8,16 @@ import {
   KeyRound,
   LogIn,
   LogOut,
+  Menu,
   Pencil,
   Plus,
+  Radio,
   Settings,
   Trash2,
+  Trophy,
+  UserCheck,
   Users,
+  X,
 } from 'lucide-react';
 import type {
   DynamicTournamentState,
@@ -71,9 +77,10 @@ export default function UserPortal({
   const googleBtnRef = useRef<HTMLDivElement>(null);
 
   // Dashboard
+  const [dashTab, setDashTab] = useState<'tournaments' | 'create' | 'profile'>('tournaments');
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [myTournaments, setMyTournaments] = useState<DynamicTournamentSummary[]>([]);
   const [loadingList, setLoadingList] = useState(false);
-  const [showCreate, setShowCreate] = useState(false);
   const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
 
   // Profile Edit & Password Change
@@ -348,7 +355,7 @@ export default function UserPortal({
         setCreateError(data.error || 'টুর্নামেন্ট তৈরি করা যায়নি।');
         return;
       }
-      setShowCreate(false);
+      setDashTab('tournaments');
       setTitle('');
       setSubtitle('');
       setVenue('');
@@ -596,108 +603,298 @@ export default function UserPortal({
     );
   }
 
-  return (
-    <div className="min-h-screen pb-16">
-      <header className="sticky top-0 z-30 bg-[#060a1a]/90 backdrop-blur-md border-b border-white/10">
-        <div className="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
+  const liveMatchCount = myTournaments.reduce(
+    (sum, t) => sum + (t.liveMatches?.length ?? 0),
+    0
+  );
+  const totalTeamsCount = myTournaments.reduce((sum, t) => sum + t.teamCount, 0);
+
+  const sidebarContent = (isMobile: boolean) => (
+    <div className="flex flex-col justify-between h-full p-4 space-y-6">
+      <div className="space-y-5">
+        <div className="flex items-center justify-between gap-2 pb-4 border-b border-white/10">
+          <button
+            type="button"
+            onClick={() => {
+              if (isMobile) setMobileSidebarOpen(false);
+              onNavigate('/');
+            }}
+            className="flex items-center gap-2.5 text-left cursor-pointer min-w-0"
+          >
             <img
               src="/logo.png"
               alt="KhelaLive"
-              className="h-8 w-auto object-contain rounded-md shrink-0"
+              className="h-9 w-auto object-contain rounded-lg shrink-0"
             />
+            <div className="min-w-0">
+              <div className="font-bangla-display text-base font-extrabold text-white leading-tight">
+                KhelaLive
+              </div>
+              <div className="text-[10px] text-cyan-300 font-semibold tracking-wide">
+                অর্গানাইজার স্টুডিও
+              </div>
+            </div>
+          </button>
+          {isMobile && (
             <button
               type="button"
-              onClick={() => onNavigate('/')}
-              className="min-h-[38px] px-3 rounded-xl border border-white/15 bg-white/[0.05] text-xs font-medium text-white hover:bg-white/10 inline-flex items-center gap-1.5 cursor-pointer"
+              onClick={() => setMobileSidebarOpen(false)}
+              className="p-2 rounded-xl bg-white/[0.06] text-white cursor-pointer"
             >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              হোম
+              <X className="w-4 h-4" />
             </button>
-            <div className="min-w-0">
-              <div className="font-bangla-display text-sm sm:text-base font-bold text-white truncate">
-                {user.name}
-              </div>
-              <div className="text-[11px] text-[#8d97c4] truncate">{user.email}</div>
+          )}
+        </div>
+
+        {/* Mini Profile in Sidebar */}
+        <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-3 flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#7c5cff] via-[#ff4fa3] to-[#ffcf4a] p-[2px] shrink-0">
+            <div className="w-full h-full rounded-[10px] bg-[#0b1128] grid place-items-center text-sm font-extrabold text-white">
+              {user.name.trim().charAt(0).toUpperCase() || 'U'}
             </div>
+          </div>
+          <div className="min-w-0">
+            <div className="text-xs font-bold text-white truncate">{user.name}</div>
+            <div className="text-[10px] text-[#8d97c4] truncate">{user.email}</div>
+          </div>
+        </div>
+
+        {/* Sidebar Navigation */}
+        <nav className="flex flex-col gap-1.5">
+          {(
+            [
+              ['tournaments', 'আমার টুর্নামেন্ট', Trophy],
+              ['create', 'নতুন টুর্নামেন্ট তৈরি', Plus],
+              ['profile', 'প্রোফাইল ও পাসওয়ার্ড', UserCheck],
+            ] as const
+          ).map(([key, label, Icon]) => {
+            const active = dashTab === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => {
+                  setDashTab(key);
+                  if (key === 'profile') {
+                    setProfileName(user.name);
+                  }
+                  if (isMobile) setMobileSidebarOpen(false);
+                }}
+                className={`min-h-[42px] px-3.5 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2.5 text-left cursor-pointer transition-colors ${
+                  active
+                    ? 'bg-gradient-to-r from-[#7c5cff] to-[#ff4fa3] text-white shadow-md'
+                    : 'text-[#8d97c4] hover:text-white hover:bg-white/[0.05]'
+                }`}
+              >
+                <Icon className="w-4 h-4 shrink-0" />
+                <span className="truncate">{label}</span>
+              </button>
+            );
+          })}
+
+          <div className="h-px bg-white/10 my-1.5" />
+
+          <button
+            type="button"
+            onClick={() => {
+              if (isMobile) setMobileSidebarOpen(false);
+              onNavigate('/');
+            }}
+            className="min-h-[40px] px-3.5 rounded-xl text-xs font-medium text-slate-300 hover:text-white hover:bg-white/[0.05] flex items-center gap-2.5 text-left cursor-pointer"
+          >
+            <ArrowLeft className="w-4 h-4 text-cyan-300 shrink-0" />
+            পাবলিক হোম পেজ
+          </button>
+        </nav>
+      </div>
+
+      <button
+        type="button"
+        onClick={handleLogout}
+        className="min-h-[40px] px-3.5 rounded-xl border border-rose-400/25 bg-rose-500/10 text-xs font-semibold text-rose-200 hover:bg-rose-500/20 flex items-center justify-center gap-2 cursor-pointer"
+      >
+        <LogOut className="w-4 h-4" />
+        লগআউট করুন
+      </button>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen flex flex-col lg:flex-row">
+      {/* Desktop Persistent Sidebar */}
+      <aside className="hidden lg:block w-64 shrink-0 border-r border-white/10 bg-[#080d22]/95 sticky top-0 h-screen">
+        {sidebarContent(false)}
+      </aside>
+
+      {/* Mobile Top Header */}
+      <header className="lg:hidden sticky top-0 z-30 bg-[#060a1a]/92 backdrop-blur-md border-b border-white/10">
+        <div className="px-3 py-2.5 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileSidebarOpen(true)}
+              aria-label="মেনু খুলুন"
+              className="min-h-[36px] min-w-[36px] p-1.5 rounded-xl border border-white/15 bg-white/[0.06] text-white inline-flex items-center justify-center cursor-pointer shrink-0"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+            <img
+              src="/logo.png"
+              alt="KhelaLive"
+              className="h-7 w-auto object-contain rounded-md shrink-0"
+            />
+            <span className="font-bangla-display text-sm font-bold text-white truncate">
+              ড্যাশবোর্ড
+            </span>
           </div>
 
           <button
             type="button"
-            onClick={handleLogout}
-            className="min-h-[38px] px-3 rounded-xl border border-rose-400/25 bg-rose-500/10 text-xs font-semibold text-rose-200 hover:bg-rose-500/20 inline-flex items-center gap-1.5 cursor-pointer"
+            onClick={() => setDashTab(dashTab === 'create' ? 'tournaments' : 'create')}
+            className="min-h-[34px] px-3 rounded-xl text-xs font-semibold bg-gradient-to-r from-[#7c5cff] to-[#ff4fa3] text-white inline-flex items-center gap-1 cursor-pointer shrink-0"
           >
-            <LogOut className="w-3.5 h-3.5" />
-            লগআউট
+            <Plus className="w-3.5 h-3.5" />
+            {dashTab === 'create' ? 'তালিকা' : 'নতুন তৈরি'}
           </button>
         </div>
       </header>
 
-      <main className="max-w-5xl mx-auto px-4 pt-6 space-y-6">
-        {/* User Profile Card */}
-        <section className="rounded-3xl border border-white/12 bg-gradient-to-br from-[#101836]/95 to-[#0b1024]/95 p-5 sm:p-6 shadow-xl space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
-            <div className="flex items-center gap-4 min-w-0">
-              <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br from-[#7c5cff] via-[#ff4fa3] to-[#ffcf4a] p-[2px] shrink-0">
-                <div className="w-full h-full rounded-[14px] bg-[#0b1128] grid place-items-center text-xl sm:text-2xl font-extrabold text-white">
-                  {user.name.trim().charAt(0).toUpperCase() || 'U'}
-                </div>
-              </div>
-              <div className="min-w-0 space-y-1">
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-[11px] font-semibold text-emerald-300">
-                  সক্রিয় অর্গানাইজার প্রোফাইল
-                </div>
-                <h2 className="font-bangla-display text-xl sm:text-2xl font-bold text-white truncate">
-                  {user.name}
-                </h2>
-                <p className="text-xs text-[#8d97c4] truncate">{user.email}</p>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-              <div className="rounded-2xl bg-white/[0.05] border border-white/10 px-4 py-2 text-center min-w-[84px]">
-                <div className="text-lg font-extrabold text-[#ffcf4a] tabular-nums">
-                  {toBn(myTournaments.length)}
-                </div>
-                <div className="text-[11px] text-[#8d97c4]">টুর্নামেন্ট</div>
-              </div>
-              <div className="rounded-2xl bg-white/[0.05] border border-white/10 px-4 py-2 text-center min-w-[84px]">
-                <div className="text-lg font-extrabold text-cyan-300 tabular-nums">
-                  {toBn(myTournaments.reduce((sum, t) => sum + t.teamCount, 0))}
-                </div>
-                <div className="text-[11px] text-[#8d97c4]">মোট দল</div>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setProfileName(user.name);
-                  setProfileErr(null);
-                  setProfileMsg(null);
-                  setEditingProfile((v) => !v);
-                  setChangingPassword(false);
-                }}
-                className="min-h-[38px] px-3 rounded-xl border border-white/15 bg-white/[0.05] text-xs font-medium text-white hover:bg-white/10 inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                <Pencil className="w-3.5 h-3.5 text-cyan-300" />
-                প্রোফাইল এডিট
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setCurrentPass('');
-                  setNewPass('');
-                  setPassErr(null);
-                  setPassMsg(null);
-                  setChangingPassword((v) => !v);
-                  setEditingProfile(false);
-                }}
-                className="min-h-[38px] px-3 rounded-xl border border-white/15 bg-white/[0.05] text-xs font-medium text-white hover:bg-white/10 inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                <KeyRound className="w-3.5 h-3.5 text-[#ffcf4a]" />
-                পাসওয়ার্ড পরিবর্তন
-              </button>
-            </div>
+      {/* Mobile Sidebar Drawer */}
+      <AnimatePresence>
+        {mobileSidebarOpen && (
+          <div className="fixed inset-0 z-50 lg:hidden">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setMobileSidebarOpen(false)}
+              className="fixed inset-0 bg-black/70 backdrop-blur-sm"
+            />
+            <motion.aside
+              initial={{ x: '-100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '-100%' }}
+              transition={{ type: 'spring', stiffness: 340, damping: 32 }}
+              className="fixed inset-y-0 left-0 w-72 max-w-[82vw] bg-[#080d22] border-r border-white/15 shadow-2xl"
+            >
+              {sidebarContent(true)}
+            </motion.aside>
           </div>
+        )}
+      </AnimatePresence>
+
+      {/* Main Content */}
+      <main className="flex-1 min-w-0 max-w-5xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-7 space-y-6 pb-16">
+        {/* Top Greeting & KPI Cards */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="text-xs font-semibold text-cyan-300">
+              স্বাগতম, {user.name}
+            </div>
+            <h1 className="font-bangla-display text-xl sm:text-2xl font-extrabold text-white">
+              {dashTab === 'tournaments'
+                ? 'আমার টুর্নামেন্টসমূহ'
+                : dashTab === 'create'
+                  ? 'নতুন টুর্নামেন্ট তৈরি করুন'
+                  : 'প্রোফাইল ও নিরাপত্তা'}
+            </h1>
+          </div>
+          {dashTab !== 'create' && (
+            <button
+              type="button"
+              onClick={() => setDashTab('create')}
+              className="hidden sm:inline-flex min-h-[42px] px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-gradient-to-r from-[#7c5cff] to-[#ff4fa3] text-white items-center gap-2 cursor-pointer shadow-lg hover:opacity-95"
+            >
+              <Plus className="w-4 h-4" />
+              নতুন টুর্নামেন্ট তৈরি
+            </button>
+          )}
+        </div>
+
+        {/* KPI Overview Strip */}
+        <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
+          <div className="rounded-2xl border border-white/10 bg-[#0e142d]/90 p-3.5 sm:p-4 flex items-center justify-between gap-2">
+            <div>
+              <div className="text-[11px] text-[#8d97c4]">টুর্নামেন্ট</div>
+              <div className="text-xl sm:text-2xl font-extrabold text-[#ffcf4a] tabular-nums mt-0.5">
+                {toBn(myTournaments.length)}
+              </div>
+            </div>
+            <Trophy className="w-6 h-6 text-[#ffcf4a]/70 hidden sm:block" />
+          </div>
+          <div className="rounded-2xl border border-white/10 bg-[#0e142d]/90 p-3.5 sm:p-4 flex items-center justify-between gap-2">
+            <div>
+              <div className="text-[11px] text-[#8d97c4]">মোট দল</div>
+              <div className="text-xl sm:text-2xl font-extrabold text-cyan-300 tabular-nums mt-0.5">
+                {toBn(totalTeamsCount)}
+              </div>
+            </div>
+            <Users className="w-6 h-6 text-cyan-300/70 hidden sm:block" />
+          </div>
+          <div className="rounded-2xl border border-white/10 bg-[#0e142d]/90 p-3.5 sm:p-4 flex items-center justify-between gap-2">
+            <div>
+              <div className="text-[11px] text-[#8d97c4]">লাইভ ম্যাচ</div>
+              <div className="text-xl sm:text-2xl font-extrabold text-emerald-300 tabular-nums mt-0.5">
+                {toBn(liveMatchCount)}
+              </div>
+            </div>
+            <Radio className="w-6 h-6 text-emerald-300/70 hidden sm:block" />
+          </div>
+        </div>
+
+        {/* Profile & Security Tab */}
+        {dashTab === 'profile' && (
+          <section className="rounded-3xl border border-white/12 bg-gradient-to-br from-[#101836]/95 to-[#0b1024]/95 p-5 sm:p-6 shadow-xl space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-4 min-w-0">
+                <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br from-[#7c5cff] via-[#ff4fa3] to-[#ffcf4a] p-[2px] shrink-0">
+                  <div className="w-full h-full rounded-[14px] bg-[#0b1128] grid place-items-center text-xl sm:text-2xl font-extrabold text-white">
+                    {user.name.trim().charAt(0).toUpperCase() || 'U'}
+                  </div>
+                </div>
+                <div className="min-w-0 space-y-1">
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-[11px] font-semibold text-emerald-300">
+                    সক্রিয় অর্গানাইজার প্রোফাইল
+                  </div>
+                  <h2 className="font-bangla-display text-xl sm:text-2xl font-bold text-white truncate">
+                    {user.name}
+                  </h2>
+                  <p className="text-xs text-[#8d97c4] truncate">{user.email}</p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setProfileName(user.name);
+                    setProfileErr(null);
+                    setProfileMsg(null);
+                    setEditingProfile((v) => !v);
+                    setChangingPassword(false);
+                  }}
+                  className="min-h-[38px] px-3 rounded-xl border border-white/15 bg-white/[0.05] text-xs font-medium text-white hover:bg-white/10 inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Pencil className="w-3.5 h-3.5 text-cyan-300" />
+                  প্রোফাইল এডিট
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCurrentPass('');
+                    setNewPass('');
+                    setPassErr(null);
+                    setPassMsg(null);
+                    setChangingPassword((v) => !v);
+                    setEditingProfile(false);
+                  }}
+                  className="min-h-[38px] px-3 rounded-xl border border-white/15 bg-white/[0.05] text-xs font-medium text-white hover:bg-white/10 inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <KeyRound className="w-3.5 h-3.5 text-[#ffcf4a]" />
+                  পাসওয়ার্ড পরিবর্তন
+                </button>
+              </div>
+            </div>
 
           {(profileMsg || passMsg) && (
             <div className="rounded-xl bg-emerald-500/15 border border-emerald-400/30 px-3.5 py-2 text-xs text-emerald-200">
@@ -851,28 +1048,10 @@ export default function UserPortal({
               )}
             </form>
           )}
-        </section>
+          </section>
+        )}
 
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="font-bangla-display text-2xl font-bold text-white">
-              আমার টুর্নামেন্টসমূহ
-            </h1>
-            <p className="text-xs sm:text-sm text-[#8d97c4]">
-              ৪, ৮, ১৬ অথবা ৩২ দল নিয়ে ডায়নামিক নকআউট টুর্নামেন্ট তৈরি করুন।
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setShowCreate((v) => !v)}
-            className="min-h-[44px] px-4 py-2 rounded-xl text-sm font-semibold bg-gradient-to-r from-[#7c5cff] to-[#ff4fa3] text-white inline-flex items-center gap-2 cursor-pointer shadow-lg"
-          >
-            <Plus className="w-4 h-4" />
-            {showCreate ? 'ফর্ম বন্ধ করুন' : 'নতুন টুর্নামেন্ট তৈরি'}
-          </button>
-        </div>
-
-        {showCreate && (
+        {dashTab === 'create' && (
           <form
             onSubmit={handleCreateSubmit}
             className="rounded-2xl border border-cyan-400/25 bg-[#0e142d]/95 p-5 sm:p-6 space-y-5"
@@ -1190,7 +1369,7 @@ export default function UserPortal({
           </form>
         )}
 
-        {loadingList ? (
+        {dashTab === 'tournaments' && (loadingList ? (
           <div className="py-12 text-center text-sm text-[#8d97c4]">লোড হচ্ছে...</div>
         ) : myTournaments.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-white/15 bg-white/[0.03] p-10 text-center space-y-3">
@@ -1198,7 +1377,7 @@ export default function UserPortal({
             <div className="text-sm text-slate-200">এখনো কোনো টুর্নামেন্ট তৈরি করা হয়নি।</div>
             <button
               type="button"
-              onClick={() => setShowCreate(true)}
+              onClick={() => setDashTab('create')}
               className="min-h-[40px] px-4 rounded-xl text-xs font-semibold bg-cyan-400 text-slate-950 cursor-pointer"
             >
               প্রথম টুর্নামেন্ট তৈরি করুন
@@ -1209,13 +1388,16 @@ export default function UserPortal({
             {myTournaments.map((t) => (
               <div
                 key={t.id}
-                className="rounded-2xl border border-white/12 bg-[#0e142d]/90 p-5 flex flex-col justify-between gap-4"
+                className="rounded-2xl border border-white/12 bg-[#0e142d]/90 hover:border-cyan-400/35 transition-colors p-5 flex flex-col justify-between gap-4 shadow-lg"
               >
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-semibold text-[#ffcf4a]">
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/30 text-[11px] font-semibold text-[#ffcf4a]">
                         {toBn(t.teamCount)} দল
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-400/25 text-[10px] font-semibold text-cyan-200">
+                        {t.format === 'group_knockout' ? 'গ্রুপ + নকআউট' : 'নকআউট'}
                       </span>
                       {t.ownerId !== user.id && (
                         <span className="px-2 py-0.5 rounded-full bg-violet-500/20 border border-violet-400/30 text-[10px] font-semibold text-violet-200">
@@ -1241,7 +1423,7 @@ export default function UserPortal({
                       ) : (
                         <>
                           <Copy className="w-3 h-3" />
-                          পাবলিক লিংক কপি
+                          লিংক কপি
                         </>
                       )}
                     </button>
@@ -1250,7 +1432,7 @@ export default function UserPortal({
                   <p className="text-xs text-[#8d97c4]">{t.venue}</p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-white/10">
+                <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-white/10">
                   <button
                     type="button"
                     onClick={() => onNavigate(`/t/${t.slug}/manage`)}
@@ -1281,7 +1463,7 @@ export default function UserPortal({
               </div>
             ))}
           </div>
-        )}
+        ))}
       </main>
     </div>
   );
