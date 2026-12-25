@@ -206,7 +206,11 @@ export default function LandingPage({
       <section className="relative overflow-hidden">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[680px] h-[340px] rounded-full opacity-30 blur-3xl bg-gradient-to-r from-[#7c5cff] via-[#22d3ee] to-[#ff4fa3]"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(rgba(255,255,255,0.06)_1px,transparent_1px)] [background-size:24px_24px] [mask-image:radial-gradient(ellipse_75%_65%_at_50%_20%,#000_55%,transparent_100%)]"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[680px] h-[340px] rounded-full opacity-35 blur-3xl bg-gradient-to-r from-[#7c5cff] via-[#22d3ee] to-[#ff4fa3]"
         />
         <div className="relative max-w-[1160px] mx-auto px-3 sm:px-6 pt-10 pb-12 sm:pt-20 sm:pb-20 text-center space-y-5 sm:space-y-6">
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/[0.06] border border-white/15 text-xs font-semibold text-[#ffcf4a] shadow-sm">
@@ -265,7 +269,7 @@ export default function LandingPage({
       {/* Two Supported Tournament Modes */}
       <section className="max-w-[1160px] w-full mx-auto px-4 sm:px-6 pb-10">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="rounded-3xl border border-cyan-400/25 bg-gradient-to-br from-cyan-500/10 via-[#0e142d]/90 to-[#0b1024]/95 p-5 sm:p-6 space-y-3">
+          <div className="rounded-3xl border border-cyan-400/25 bg-gradient-to-br from-cyan-500/12 via-[#0e142d]/90 to-[#0b1024]/95 p-5 sm:p-6 space-y-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_16px_40px_rgba(0,0,0,0.35)] hover:border-cyan-400/50 transition-all">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/30 text-xs font-bold text-cyan-200">
               <Trophy className="w-3.5 h-3.5" />
               মোড ১ · সরাসরি নকআউট
@@ -278,7 +282,7 @@ export default function LandingPage({
             </p>
           </div>
 
-          <div className="rounded-3xl border border-amber-400/25 bg-gradient-to-br from-amber-500/10 via-[#0e142d]/90 to-[#0b1024]/95 p-5 sm:p-6 space-y-3">
+          <div className="rounded-3xl border border-amber-400/25 bg-gradient-to-br from-amber-500/12 via-[#0e142d]/90 to-[#0b1024]/95 p-5 sm:p-6 space-y-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_16px_40px_rgba(0,0,0,0.35)] hover:border-amber-400/50 transition-all">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/30 text-xs font-bold text-[#ffcf4a]">
               <Table2 className="w-3.5 h-3.5" />
               মোড ২ · গ্রুপ + নকআউট
@@ -342,7 +346,7 @@ export default function LandingPage({
           ].map((feat) => (
             <div
               key={feat.title}
-              className="rounded-2xl border border-white/10 bg-[#0e142d]/85 hover:border-white/25 hover:-translate-y-0.5 transition-all p-5 space-y-3 shadow-lg"
+              className="rounded-2xl border border-white/12 bg-gradient-to-b from-[#111938]/85 to-[#0b1024]/90 hover:border-cyan-400/35 hover:-translate-y-0.5 transition-all p-5 space-y-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_12px_30px_rgba(0,0,0,0.3)]"
             >
               <div className={`w-10 h-10 rounded-xl border grid place-items-center ${feat.bg}`}>
                 <feat.icon className={`w-5 h-5 ${feat.color}`} />
@@ -444,7 +448,7 @@ export default function LandingPage({
             {tournaments.map((t) => (
               <div
                 key={t.id}
-                className="rounded-2xl border border-white/12 bg-[#0e142d]/90 p-5 flex flex-col justify-between gap-4 hover:border-cyan-400/45 hover:-translate-y-0.5 transition-all shadow-lg"
+                className="rounded-2xl border border-white/12 bg-gradient-to-b from-[#111938]/90 to-[#0b1024]/95 p-5 flex flex-col justify-between gap-4 hover:border-cyan-400/45 hover:-translate-y-0.5 transition-all shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_12px_30px_rgba(0,0,0,0.35)]"
               >
                 <div className="space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-1.5 text-xs">
