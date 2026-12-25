@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowRight,
+  Award,
   Calendar,
   ExternalLink,
   Layers,
@@ -9,7 +10,10 @@ import {
   Menu,
   Radio,
   Share2,
+  ShieldCheck,
   Sparkles,
+  Table2,
+  Trophy,
   Users,
   X,
 } from 'lucide-react';
@@ -239,40 +243,101 @@ export default function LandingPage({
               চলমান টুর্নামেন্ট দেখুন
             </a>
           </div>
+
+          {/* Live Platform Stats Strip */}
+          <div className="pt-4 flex flex-wrap items-center justify-center gap-2.5 sm:gap-4 text-xs">
+            <div className="px-3.5 py-1.5 rounded-full bg-white/[0.04] border border-white/10 text-slate-200">
+              মোট টুর্নামেন্ট: <b className="text-[#ffcf4a] tabular-nums">{toBn(tournaments.length)}</b>
+            </div>
+            <div className="px-3.5 py-1.5 rounded-full bg-white/[0.04] border border-white/10 text-slate-200">
+              চলমান লাইভ ম্যাচ:{' '}
+              <b className="text-emerald-300 tabular-nums">
+                {toBn(tournaments.reduce((sum, t) => sum + (t.liveMatches?.length ?? 0), 0))}
+              </b>
+            </div>
+            <div className="px-3.5 py-1.5 rounded-full bg-white/[0.04] border border-white/10 text-slate-200">
+              মোড: <b className="text-cyan-300">নকআউট ও গ্রুপ + পয়েন্ট টেবিল</b>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Two Supported Tournament Modes */}
+      <section className="max-w-[1160px] w-full mx-auto px-4 sm:px-6 pb-10">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="rounded-3xl border border-cyan-400/25 bg-gradient-to-br from-cyan-500/10 via-[#0e142d]/90 to-[#0b1024]/95 p-5 sm:p-6 space-y-3">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/30 text-xs font-bold text-cyan-200">
+              <Trophy className="w-3.5 h-3.5" />
+              মোড ১ · সরাসরি নকআউট
+            </div>
+            <h3 className="font-bangla-display text-lg sm:text-xl font-bold text-white">
+              সিমেট্রিক নকআউট ব্র্যাকেট (৪, ৮, ১৬, ৩২ দল)
+            </h3>
+            <p className="text-xs sm:text-sm text-[#8d97c4] leading-relaxed">
+              দুই দিক থেকে আসা সিমেট্রিক ফ্লো-চার্ট ও কার্ড ভিউ, অটোমেটিক টাইমার (১ম/২য় অর্ধ, এক্সট্রা টাইম ও পেনাল্টি শুটআউট) এবং ফাইনালিস্টদের জন্য গ্র্যান্ড চ্যাম্পিয়ন পপ-আপ।
+            </p>
+          </div>
+
+          <div className="rounded-3xl border border-amber-400/25 bg-gradient-to-br from-amber-500/10 via-[#0e142d]/90 to-[#0b1024]/95 p-5 sm:p-6 space-y-3">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/30 text-xs font-bold text-[#ffcf4a]">
+              <Table2 className="w-3.5 h-3.5" />
+              মোড ২ · গ্রুপ + নকআউট
+            </div>
+            <h3 className="font-bangla-display text-lg sm:text-xl font-bold text-white">
+              লাইভ পয়েন্ট টেবিল + নকআউট প্রগ্রেশন
+            </h3>
+            <p className="text-xs sm:text-sm text-[#8d97c4] leading-relaxed">
+              ২, ৪ বা ৮ গ্রুপে যেকোনো দল বণ্টন, ড্র সাপোর্টসহ রাউন্ড-রবিন ম্যাচ, রিয়েল-টাইম পয়েন্ট টেবিল (Pts, GD, GF) এবং গ্রুপ শেষে সেরা ২-এর ঘাত দল নিয়ে নকআউট পর্ব।
+            </p>
+          </div>
         </div>
       </section>
 
       {/* Features Grid */}
       <section className="max-w-[1160px] w-full mx-auto px-4 sm:px-6 pb-14">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {[
-            {
-              icon: Layers,
-              color: 'text-cyan-300',
-              bg: 'bg-cyan-500/15 border-cyan-400/25',
-              title: 'নকআউট ও গ্রুপ পয়েন্ট টেবিল',
-              desc: 'সরাসরি নকআউট অথবা গ্রুপ পয়েন্ট টেবিল শেষে সেরা দল নিয়ে স্বয়ংক্রিয় নকআউট ব্র্যাকেট তৈরি হয়।',
-            },
             {
               icon: Radio,
               color: 'text-emerald-300',
               bg: 'bg-emerald-500/15 border-emerald-400/25',
-              title: 'রিয়েল-টাইম লাইভ পপ-আপ',
-              desc: 'গোল হলে বড় GOAL! কনফেটি ও সাউন্ড এবং ম্যাচ জিতলে WINNER! / CHAMPION! পপ-আপ সব দর্শকের স্ক্রিনে ভেসে ওঠে।',
+              title: 'লাইভ পপ-আপ, কনফেটি ও সাউন্ড',
+              desc: 'গোল হলে বড় GOAL! এবং ম্যাচ জিতলে WINNER! / CHAMPION! পপ-আপ, কনফেটি ও মিউট-যোগ্য সাউন্ড ইফেক্ট।',
+            },
+            {
+              icon: Users,
+              color: 'text-cyan-300',
+              bg: 'bg-cyan-500/15 border-cyan-400/25',
+              title: 'লাইনআপ ও ফুটবল পিচ ভিউ',
+              desc: 'প্রতি দলে ২০ জন খেলোয়াড় (GK, DEF, MID, ATT), শুরুর একাদশ, সাবস্টিটিউশন, কার্ড ও খেলার মিনিট হিসাব।',
+            },
+            {
+              icon: Award,
+              color: 'text-[#ffcf4a]',
+              bg: 'bg-amber-500/15 border-amber-400/25',
+              title: 'অ্যাসিস্ট, MOTM ও প্লেয়ার প্রোফাইল',
+              desc: 'গোলের অ্যাসিস্ট, ম্যাচের ম্যান অব দ্য ম্যাচ (⭐ MOTM) এবং যেকোনো খেলোয়াড়ে ক্লিক করে পুরো টুর্নামেন্টের ইতিহাস।',
             },
             {
               icon: Calendar,
-              color: 'text-[#ffcf4a]',
-              bg: 'bg-amber-500/15 border-amber-400/25',
-              title: 'পূর্ণ নিয়ন্ত্রণ ও লাইনআপ',
-              desc: 'খেলোয়াড়, লাইনআপ, গোল অ্যাসিস্ট, MOTM, দল বদলানো, তারিখ, সময় ও ভেন্যু সবই নিয়ন্ত্রণ করা যায়।',
+              color: 'text-violet-300',
+              bg: 'bg-violet-500/15 border-violet-400/25',
+              title: 'ম্যাচ টাইমার, ET ও পেনাল্টি',
+              desc: 'হাফটাইম, ইনজুরি সময় (+১/+২), এক্সট্রা টাইম ও পেনাল্টি শুটআউট — সবই অর্গানাইজারের পূর্ণ নিয়ন্ত্রণে।',
+            },
+            {
+              icon: ShieldCheck,
+              color: 'text-sky-300',
+              bg: 'bg-sky-500/15 border-sky-400/25',
+              title: 'Google লগইন ও কো-অর্গানাইজার',
+              desc: 'Google সাইন-ইন, প্রোফাইল ড্যাশবোর্ড এবং ইমেইলের মাধ্যমে একাধিক কো-অর্গানাইজার / মডারেটর যোগ করার সুবিধা।',
             },
             {
               icon: Share2,
               color: 'text-pink-300',
               bg: 'bg-pink-500/15 border-pink-400/25',
-              title: '১-ক্লিক পাবলিক লিংক',
-              desc: 'লগইন ছাড়াই যেকোনো দর্শক শেয়ার করা লিংকে মোবাইল বা পিসি থেকে পুরো ব্র্যাকেট ও টেবিল দেখতে পারবে।',
+              title: 'কাস্টম মিডিয়া ও ১-ক্লিক লিংক',
+              desc: 'দলের লোগো, টুর্নামেন্ট ব্যানার, ট্রফির ছবি আপলোড এবং লগইন ছাড়াই যেকোনো ডিভাইসে পাবলিক লাইভ লিংক।',
             },
           ].map((feat) => (
             <div
