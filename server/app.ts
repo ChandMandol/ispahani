@@ -558,8 +558,11 @@ export function createApiApp(): express.Express {
       res.status(429).json({ error: 'অতিরিক্ত চেষ্টা করা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।' });
       return;
     }
-    const user = await requireReadyUser(req, res);
-    if (!user) return;
+    const user = await getRequestUser(req);
+    if (!user) {
+      res.status(401).json({ error: 'অনুগ্রহ করে প্রথমে লগইন করুন।' });
+      return;
+    }
     const result = await setInitialUserPassword(
       user.id,
       typeof req.body?.password === 'string' ? req.body.password : '',
