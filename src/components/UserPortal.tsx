@@ -1062,50 +1062,66 @@ export default function UserPortal({
             </h2>
 
             {/* Tournament Mode Selector (Only one) */}
-            <div className="space-y-2">
-              <label className="block text-xs font-semibold text-[#ffcf4a]">
-                টুর্নামেন্ট মোড নির্বাচন করুন (যেকোনো একটি)
-              </label>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            {format === null ? (
+              <div className="space-y-2">
+                <label className="block text-xs font-semibold text-[#ffcf4a]">
+                  টুর্নামেন্ট মোড নির্বাচন করুন (যেকোনো একটি)
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFormat('knockout');
+                      if (![4, 8, 16, 32].includes(teamCount)) {
+                        handleTeamCountChange(8);
+                      }
+                    }}
+                    className="p-4 rounded-xl border text-left cursor-pointer transition-colors bg-white/[0.04] border-white/12 text-[#8d97c4] hover:border-cyan-400/60 hover:text-white"
+                  >
+                    <div className="text-sm font-bold text-white">🏆 শুধু নকআউট (Knockout)</div>
+                    <div className="text-[11px] text-[#8d97c4] mt-0.5">
+                      ৪, ৮, ১৬ বা ৩২ দলের সরাসরি নকআউট ব্র্যাকেট
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFormat('group_knockout');
+                      setGroupCount(2);
+                      setQualifiersPerGroup(2);
+                    }}
+                    className="p-4 rounded-xl border text-left cursor-pointer transition-colors bg-white/[0.04] border-white/12 text-[#8d97c4] hover:border-cyan-400/60 hover:text-white"
+                  >
+                    <div className="text-sm font-bold text-white">📊 গ্রুপ + নকআউট (Point Table)</div>
+                    <div className="text-[11px] text-[#8d97c4] mt-0.5">
+                      গ্রুপ পয়েন্ট টেবিল শেষে সেরা দলগুলো নকআউটে যাবে
+                    </div>
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cyan-400/40 bg-cyan-400/10 px-4 py-3">
+                <div>
+                  <div className="text-sm font-bold text-white">
+                    {format === 'knockout'
+                      ? '🏆 শুধু নকআউট (Knockout)'
+                      : '📊 গ্রুপ + নকআউট (Point Table)'}
+                  </div>
+                  <div className="text-[11px] text-cyan-200/80">
+                    {format === 'knockout'
+                      ? '৪, ৮, ১৬ বা ৩২ দলের সরাসরি নকআউট ব্র্যাকেট'
+                      : 'গ্রুপ পয়েন্ট টেবিল শেষে সেরা দলগুলো নকআউটে যাবে'}
+                  </div>
+                </div>
                 <button
                   type="button"
-                  onClick={() => {
-                    setFormat('knockout');
-                    if (![4, 8, 16, 32].includes(teamCount)) {
-                      handleTeamCountChange(8);
-                    }
-                  }}
-                  className={`p-3.5 rounded-xl border text-left cursor-pointer transition-colors ${
-                    format === 'knockout'
-                      ? 'bg-cyan-400/15 border-cyan-400 text-white'
-                      : 'bg-white/[0.04] border-white/12 text-[#8d97c4] hover:text-white'
-                  }`}
+                  onClick={() => setFormat(null)}
+                  className="min-h-[34px] px-3 rounded-lg border border-white/20 bg-white/[0.08] text-xs font-semibold text-white hover:bg-white/15 cursor-pointer"
                 >
-                  <div className="text-sm font-bold text-white">🏆 শুধু নকআউট (Knockout)</div>
-                  <div className="text-[11px] text-[#8d97c4] mt-0.5">
-                    ৪, ৮, ১৬ বা ৩২ দলের সরাসরি নকআউট ব্র্যাকেট
-                  </div>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setFormat('group_knockout');
-                    setGroupCount(2);
-                    setQualifiersPerGroup(2);
-                  }}
-                  className={`p-3.5 rounded-xl border text-left cursor-pointer transition-colors ${
-                    format === 'group_knockout'
-                      ? 'bg-cyan-400/15 border-cyan-400 text-white'
-                      : 'bg-white/[0.04] border-white/12 text-[#8d97c4] hover:text-white'
-                  }`}
-                >
-                  <div className="text-sm font-bold text-white">📊 গ্রুপ + নকআউট (Point Table)</div>
-                  <div className="text-[11px] text-[#8d97c4] mt-0.5">
-                    গ্রুপ পয়েন্ট টেবিল শেষে সেরা দলগুলো নকআউটে যাবে
-                  </div>
+                  মোড পরিবর্তন
                 </button>
               </div>
-            </div>
+            )}
 
             {format !== null && (
               <>
