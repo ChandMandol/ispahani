@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowLeft, Clock, GitBranch, LayoutGrid, Menu, Table2, Trophy, Users, Volume2, VolumeX, X } from 'lucide-react';
+import { ArrowLeft, Clock, GitBranch, Home, LayoutGrid, Menu, Share2, Table2, Trophy, Users, Volume2, VolumeX, X } from 'lucide-react';
 import type {
   DynamicMatchDef,
   DynamicTournamentState,
@@ -642,10 +642,18 @@ export default function DynamicTournamentView({
   const championTeam = championId ? state.teams[championId] ?? null : null;
 
   return (
-    <div className="min-h-screen flex flex-col">
-      <header className="sticky top-0 z-40 w-full bg-[#060a1a]/88 backdrop-blur-md border-b border-white/10">
+    <div className="min-h-screen flex flex-col pb-16 sm:pb-0">
+      <header className="sticky top-0 z-40 w-full bg-[#060913]/92 backdrop-blur-xl border-b border-white/10">
         <div className="max-w-[1200px] mx-auto px-3 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0 flex-1">
+            <button
+              type="button"
+              onClick={() => onNavigate('/')}
+              aria-label="হোম"
+              className="sm:hidden min-h-[34px] min-w-[34px] p-1.5 rounded-xl bg-white/[0.06] border border-white/12 text-white inline-flex items-center justify-center active:scale-95 transition-transform cursor-pointer shrink-0"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </button>
             {state.logoDataUrl ? (
               <div className="h-8 sm:h-9 px-1.5 sm:px-2 py-1 rounded-lg bg-white border border-white/20 shrink-0 flex items-center">
                 <img
@@ -689,6 +697,21 @@ export default function DynamicTournamentView({
                 <Volume2 className="w-3.5 h-3.5 text-cyan-300" />
               )}
               <span className="hidden sm:inline">{soundMuted ? 'মিউট' : 'সাউন্ড'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const url = window.location.href;
+                if (navigator.share) {
+                  navigator.share({ title: state.title, url }).catch(() => {});
+                } else {
+                  navigator.clipboard?.writeText(url).catch(() => {});
+                }
+              }}
+              aria-label="শেয়ার করুন"
+              className="sm:hidden min-h-[34px] min-w-[34px] p-1.5 rounded-xl border border-white/15 bg-white/[0.06] text-[#a3e635] inline-flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
+            >
+              <Share2 className="w-3.5 h-3.5" />
             </button>
             <button
               type="button"
@@ -1854,12 +1877,71 @@ export default function DynamicTournamentView({
         );
       })()}
 
-      <footer className="mt-8 border-t border-white/10 bg-[#060a1a]/90 backdrop-blur-md">
+      <footer className="hidden sm:block mt-8 border-t border-white/10 bg-[#060913]/90 backdrop-blur-md">
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#8d97c4]">
           <div className="font-bangla-display text-sm font-bold text-white">{state.title}</div>
           <div>আয়োজক: {state.ownerName}</div>
         </div>
       </footer>
+
+      {/* Mobile Android-Style Bottom Navigation Bar */}
+      <nav
+        aria-label="টুর্নামেন্ট মোবাইল নেভিগেশন"
+        className="sm:hidden fixed bottom-0 inset-x-0 z-40 bg-[#080d18]/95 backdrop-blur-xl border-t border-white/12 pb-[env(safe-area-inset-bottom,0px)]"
+      >
+        <div
+          className={`grid h-14 ${
+            state.format === 'group_knockout' && state.groupConfig ? 'grid-cols-4' : 'grid-cols-3'
+          }`}
+        >
+          <button
+            type="button"
+            onClick={() => setViewMode('bracket')}
+            className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold active:scale-95 transition-transform cursor-pointer ${
+              viewMode === 'bracket'
+                ? 'text-[#a3e635] border-t-2 border-[#a3e635]'
+                : 'text-slate-300'
+            }`}
+          >
+            <GitBranch className="w-4 h-4" />
+            ব্র্যাকেট
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode('cards')}
+            className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold active:scale-95 transition-transform cursor-pointer ${
+              viewMode === 'cards'
+                ? 'text-[#a3e635] border-t-2 border-[#a3e635]'
+                : 'text-slate-300'
+            }`}
+          >
+            <LayoutGrid className="w-4 h-4" />
+            ম্যাচসমূহ
+          </button>
+          {state.format === 'group_knockout' && state.groupConfig && (
+            <button
+              type="button"
+              onClick={() => setViewMode('standings')}
+              className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold active:scale-95 transition-transform cursor-pointer ${
+                viewMode === 'standings'
+                  ? 'text-[#a3e635] border-t-2 border-[#a3e635]'
+                  : 'text-slate-300'
+              }`}
+            >
+              <Table2 className="w-4 h-4" />
+              টেবিল
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => onNavigate('/')}
+            className="flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold text-slate-300 active:scale-95 transition-transform cursor-pointer"
+          >
+            <Home className="w-4 h-4" />
+            হোম
+          </button>
+        </div>
+      </nav>
 
       {/* Big GOAL / WINNER Celebration Overlay (4.5s) */}
       <AnimatePresence>

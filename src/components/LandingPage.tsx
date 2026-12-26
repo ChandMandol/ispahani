@@ -527,21 +527,22 @@ export default function LandingPage({
               .map((t) => (
               <div
                 key={t.id}
-                className="rounded-2xl border border-white/12 bg-gradient-to-b from-[#111938]/90 to-[#0b1024]/95 p-5 flex flex-col justify-between gap-4 hover:border-cyan-400/45 hover:-translate-y-0.5 transition-all shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_12px_30px_rgba(0,0,0,0.35)]"
+                onClick={() => onNavigate(`/t/${t.slug}`)}
+                className="rounded-2xl border border-white/12 bg-[#0d1420]/95 p-4 sm:p-5 flex flex-col justify-between gap-3 sm:gap-4 hover:border-[#a3e635]/45 active:scale-[0.98] transition-all shadow-lg cursor-pointer"
               >
                 <div className="space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-1.5 text-xs">
                     <div className="flex items-center gap-1.5">
-                      <span className="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/30 text-[11px] font-semibold text-[#ffcf4a]">
+                      <span className="px-2 py-0.5 rounded-full bg-[#a3e635]/15 border border-[#a3e635]/30 text-[11px] font-semibold text-[#a3e635]">
                         {toBn(t.teamCount)} দল
                       </span>
-                      <span className="px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-400/25 text-[10px] font-semibold text-cyan-200">
+                      <span className="px-2 py-0.5 rounded-full bg-white/[0.06] border border-white/15 text-[10px] font-semibold text-slate-200">
                         {t.format === 'group_knockout' ? 'গ্রুপ + নকআউট' : 'নকআউট'}
                       </span>
                     </div>
                     {(t.liveMatches?.length ?? 0) > 0 ? (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-semibold">
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#a3e635] text-slate-950 font-extrabold text-[10px]">
+                        <span className="w-1.5 h-1.5 rounded-full bg-slate-950 animate-pulse" />
                         লাইভ ({toBn(t.liveMatches!.length)})
                       </span>
                     ) : (
@@ -550,20 +551,16 @@ export default function LandingPage({
                       </span>
                     )}
                   </div>
-                  <h3 className="font-bangla-display text-lg font-bold text-white leading-snug">
+                  <h3 className="font-bangla-display text-base sm:text-lg font-bold text-white leading-snug">
                     {t.title}
                   </h3>
                   <p className="text-xs text-[#8d97c4] line-clamp-2">{t.venue}</p>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => onNavigate(`/t/${t.slug}`)}
-                  className="w-full min-h-[40px] px-4 rounded-xl text-xs font-semibold bg-white/[0.07] hover:bg-cyan-400 hover:text-slate-950 text-white border border-white/12 inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                >
+                <div className="w-full min-h-[38px] px-4 rounded-xl text-xs font-bold bg-white/[0.06] text-[#a3e635] border border-white/10 inline-flex items-center justify-center gap-1.5">
                   <ExternalLink className="w-3.5 h-3.5" />
                   লাইভ ব্র্যাকেট দেখুন
-                </button>
+                </div>
               </div>
             ))}
           </div>
