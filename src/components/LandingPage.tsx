@@ -203,53 +203,8 @@ export default function LandingPage({
         )}
       </AnimatePresence>
 
-      {/* Mobile Native App Quick Dashboard Banner (sm:hidden) */}
-      <section className="sm:hidden px-3 pt-3 pb-2 space-y-3">
-        <div className="rounded-2xl border border-white/15 bg-gradient-to-br from-[#161f47] via-[#0e142d] to-[#0b1024] p-4 shadow-xl space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <div className="text-[11px] font-semibold text-cyan-300">KhelaLive অ্যাপ</div>
-              <h1 className="font-bangla-display text-lg font-extrabold text-white leading-snug">
-                লাইভ টুর্নামেন্ট ও স্কোরবোর্ড
-              </h1>
-            </div>
-            <button
-              type="button"
-              onClick={() => onNavigate('/dashboard')}
-              className="min-h-[38px] px-3.5 rounded-xl bg-gradient-to-r from-[#7c5cff] to-[#ff4fa3] text-xs font-bold text-white shadow-md active:scale-95 transition-transform cursor-pointer shrink-0"
-            >
-              + তৈরি করুন
-            </button>
-          </div>
-          <div className="grid grid-cols-3 gap-2 text-center">
-            <div className="rounded-xl bg-white/[0.05] border border-white/10 py-2">
-              <div className="text-sm font-extrabold text-[#ffcf4a] tabular-nums">
-                {toBn(tournaments.length)}
-              </div>
-              <div className="text-[10px] text-[#8d97c4]">টুর্নামেন্ট</div>
-            </div>
-            <div className="rounded-xl bg-white/[0.05] border border-white/10 py-2">
-              <div className="text-sm font-extrabold text-emerald-300 tabular-nums">
-                {toBn(tournaments.reduce((sum, t) => sum + (t.liveMatches?.length ?? 0), 0))}
-              </div>
-              <div className="text-[10px] text-[#8d97c4]">লাইভ ম্যাচ</div>
-            </div>
-            <button
-              type="button"
-              onClick={() => onNavigate(isLoggedIn ? '/dashboard' : '/login')}
-              className="rounded-xl bg-cyan-500/15 border border-cyan-400/30 py-2 active:scale-95 transition-transform cursor-pointer"
-            >
-              <div className="text-xs font-bold text-cyan-200">
-                {isLoggedIn ? 'ড্যাশবোর্ড' : 'লগইন'}
-              </div>
-              <div className="text-[10px] text-cyan-300/80">অ্যাকাউন্ট →</div>
-            </button>
-          </div>
-        </div>
-      </section>
-
-      {/* Desktop Hero Section */}
-      <section className="hidden sm:block relative overflow-hidden">
+      {/* Hero Section */}
+      <section className="relative overflow-hidden">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 bg-[radial-gradient(rgba(255,255,255,0.06)_1px,transparent_1px)] [background-size:24px_24px] [mask-image:radial-gradient(ellipse_75%_65%_at_50%_20%,#000_55%,transparent_100%)]"
@@ -312,8 +267,8 @@ export default function LandingPage({
         </div>
       </section>
 
-      {/* Two Supported Tournament Modes (Desktop) */}
-      <section className="hidden sm:block max-w-[1160px] w-full mx-auto px-4 sm:px-6 pb-10">
+      {/* Two Supported Tournament Modes */}
+      <section className="max-w-[1160px] w-full mx-auto px-3 sm:px-6 pb-8 sm:pb-10">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="rounded-3xl border border-cyan-400/25 bg-gradient-to-br from-cyan-500/12 via-[#0e142d]/90 to-[#0b1024]/95 p-5 sm:p-6 space-y-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_16px_40px_rgba(0,0,0,0.35)] hover:border-cyan-400/50 transition-all">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/30 text-xs font-bold text-cyan-200">
@@ -343,8 +298,8 @@ export default function LandingPage({
         </div>
       </section>
 
-      {/* Features Grid (Desktop) */}
-      <section className="hidden sm:block max-w-[1160px] w-full mx-auto px-4 sm:px-6 pb-14">
+      {/* Features Grid */}
+      <section className="max-w-[1160px] w-full mx-auto px-3 sm:px-6 pb-10 sm:pb-14">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {[
             {
@@ -537,8 +492,8 @@ export default function LandingPage({
         )}
       </section>
 
-      {/* Footer (Desktop Web Only) */}
-      <footer className="hidden sm:block border-t border-white/10 bg-[#060a1a]/90 backdrop-blur-md">
+      {/* Footer */}
+      <footer className="border-t border-white/10 bg-[#060a1a]/90 backdrop-blur-md">
         <div className="max-w-[1160px] mx-auto px-4 sm:px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#8d97c4]">
           <div className="flex items-center gap-2.5">
             <img
