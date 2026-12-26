@@ -5,7 +5,8 @@ import {
   Award,
   Calendar,
   ExternalLink,
-  Layers,
+  Home,
+  LayoutDashboard,
   LogIn,
   Menu,
   Radio,
@@ -61,7 +62,7 @@ export default function LandingPage({
   }, []);
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="min-h-screen flex flex-col pb-16 sm:pb-0">
       {/* Sticky Navbar */}
       <header className="sticky top-0 z-40 w-full bg-[#060a1a]/90 backdrop-blur-md border-b border-white/10">
         <div className="max-w-[1160px] mx-auto px-3 sm:px-6 py-2.5 sm:py-3.5 flex items-center justify-between gap-2">
@@ -212,13 +213,13 @@ export default function LandingPage({
           aria-hidden="true"
           className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[680px] h-[340px] rounded-full opacity-35 blur-3xl bg-gradient-to-r from-[#7c5cff] via-[#22d3ee] to-[#ff4fa3]"
         />
-        <div className="relative max-w-[1160px] mx-auto px-3 sm:px-6 pt-10 pb-12 sm:pt-20 sm:pb-20 text-center space-y-5 sm:space-y-6">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/[0.06] border border-white/15 text-xs font-semibold text-[#ffcf4a] shadow-sm">
+        <div className="relative max-w-[1160px] mx-auto px-3 sm:px-6 pt-7 pb-9 sm:pt-20 sm:pb-20 text-center space-y-4 sm:space-y-6">
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/[0.06] border border-white/15 text-[11px] sm:text-xs font-semibold text-[#ffcf4a] shadow-sm">
             <Sparkles className="w-3.5 h-3.5" />
             ডায়নামিক নকআউট ও গ্রুপ পয়েন্ট টেবিল প্ল্যাটফর্ম
           </div>
 
-          <h1 className="font-bangla-display text-3xl sm:text-5xl lg:text-6xl font-extrabold text-white leading-[1.2] max-w-4xl mx-auto text-balance">
+          <h1 className="font-bangla-display text-2xl sm:text-5xl lg:text-6xl font-extrabold text-white leading-[1.22] max-w-4xl mx-auto text-balance">
             নিজের ফুটবল টুর্নামেন্ট তৈরি করুন,{' '}
             <span className="bg-gradient-to-r from-[#22d3ee] via-[#ffcf4a] to-[#ff4fa3] bg-clip-text text-transparent">
               লাইভ স্কোর ও ব্র্যাকেট
@@ -226,22 +227,22 @@ export default function LandingPage({
             শেয়ার করুন মুহূর্তেই
           </h1>
 
-          <p className="text-sm sm:text-base text-slate-300/90 max-w-2xl mx-auto leading-relaxed">
+          <p className="text-xs sm:text-base text-slate-300/90 max-w-2xl mx-auto leading-relaxed">
             নকআউট অথবা গ্রুপ + পয়েন্ট টেবিল মোড বেছে নিন, দলের খেলোয়াড় ও সূচি সাজান, আর একটি পাবলিক লিংকের মাধ্যমে সব দর্শককে লাইভ গোল, সাউন্ড ও চ্যাম্পিয়ন পপ-আপসহ খেলা দেখান।
           </p>
 
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2.5 sm:gap-3 pt-1">
             <button
               type="button"
               onClick={() => onNavigate('/dashboard')}
-              className="min-h-[48px] px-6 py-3 rounded-2xl text-sm font-bold bg-gradient-to-r from-[#7c5cff] to-[#ff4fa3] text-white shadow-[0_12px_36px_rgba(124,92,255,0.4)] inline-flex items-center gap-2 cursor-pointer hover:opacity-95"
+              className="w-full sm:w-auto min-h-[46px] sm:min-h-[48px] px-6 py-3 rounded-2xl text-sm font-bold bg-gradient-to-r from-[#7c5cff] to-[#ff4fa3] text-white shadow-[0_12px_36px_rgba(124,92,255,0.4)] inline-flex items-center justify-center gap-2 cursor-pointer hover:opacity-95 active:scale-[0.98] transition-transform"
             >
               {isLoggedIn ? 'ড্যাশবোর্ডে যান' : 'ফ্রি শুরু করুন'}
               <ArrowRight className="w-4 h-4" />
             </button>
             <a
               href="#live-tournaments"
-              className="min-h-[48px] px-6 py-3 rounded-2xl text-sm font-semibold border border-white/15 bg-white/[0.06] text-white hover:bg-white/10 inline-flex items-center gap-2"
+              className="w-full sm:w-auto min-h-[46px] sm:min-h-[48px] px-6 py-3 rounded-2xl text-sm font-semibold border border-white/15 bg-white/[0.06] text-white hover:bg-white/10 inline-flex items-center justify-center gap-2 active:scale-[0.98] transition-transform"
             >
               <Radio className="w-4 h-4 text-emerald-400" />
               চলমান টুর্নামেন্ট দেখুন
@@ -507,6 +508,47 @@ export default function LandingPage({
           <div>© ২০২৬ KhelaLive · ডায়নামিক টুর্নামেন্ট ও লাইভ স্কোর প্ল্যাটফর্ম</div>
         </div>
       </footer>
+
+      {/* Mobile App Bottom Navigation Bar */}
+      <nav
+        aria-label="মোবাইল নেভিগেশন"
+        className="sm:hidden fixed bottom-0 inset-x-0 z-40 bg-[#080d22]/95 backdrop-blur-xl border-t border-white/12 pb-[env(safe-area-inset-bottom,0px)]"
+      >
+        <div className="grid grid-cols-3 h-14">
+          <button
+            type="button"
+            onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+            className="flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold text-cyan-300 active:scale-95 transition-transform cursor-pointer"
+          >
+            <Home className="w-4 h-4" />
+            হোম
+          </button>
+          <a
+            href="#live-tournaments"
+            className="flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold text-slate-200 active:scale-95 transition-transform"
+          >
+            <Radio className="w-4 h-4 text-emerald-400" />
+            টুর্নামেন্ট
+          </a>
+          <button
+            type="button"
+            onClick={() => onNavigate(isLoggedIn ? '/dashboard' : '/login')}
+            className="flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold text-[#ffcf4a] active:scale-95 transition-transform cursor-pointer"
+          >
+            {isLoggedIn ? (
+              <>
+                <LayoutDashboard className="w-4 h-4" />
+                ড্যাশবোর্ড
+              </>
+            ) : (
+              <>
+                <LogIn className="w-4 h-4" />
+                লগইন
+              </>
+            )}
+          </button>
+        </div>
+      </nav>
     </div>
   );
 }
