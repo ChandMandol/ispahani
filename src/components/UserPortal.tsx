@@ -5,6 +5,7 @@ import {
   Check,
   Copy,
   ExternalLink,
+  Fingerprint,
   KeyRound,
   LogIn,
   LogOut,
@@ -25,6 +26,13 @@ import type {
   UserProfile,
 } from '../types/tournament.ts';
 import { toBn } from '../utils/bracket.ts';
+import {
+  checkBiometricAvailable,
+  isBiometricLockEnabled,
+  isNativeApp,
+  promptBiometricUnlock,
+  setBiometricLockEnabled,
+} from '../utils/nativeApp.ts';
 
 const TOKEN_STORAGE_KEY = 'ispahani_user_token';
 
@@ -96,6 +104,13 @@ export default function UserPortal({
   const [passBusy, setPassBusy] = useState(false);
   const [passMsg, setPassMsg] = useState<string | null>(null);
   const [passErr, setPassErr] = useState<string | null>(null);
+  const [biometricSupported, setBiometricSupported] = useState(false);
+  const [biometricEnabled, setBiometricEnabled] = useState<boolean>(() => isBiometricLockEnabled());
+
+  useEffect(() => {
+    if (!isNativeApp()) return;
+    void checkBiometricAvailable().then((ok) => setBiometricSupported(ok));
+  }, []);
 
   // Create tournament form
   const [format, setFormat] = useState<'knockout' | 'group_knockout' | null>(null);
@@ -894,6 +909,34 @@ export default function UserPortal({
                   <KeyRound className="w-3.5 h-3.5 text-[#ffcf4a]" />
                   পাসওয়ার্ড পরিবর্তন
                 </button>
+                {isNativeApp() && biometricSupported && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!biometricEnabled) {
+                        const verified = await promptBiometricUnlock(
+                          'ফিঙ্গারপ্রিন্ট লক চালু করতে যাচাই করুন'
+                        );
+                        if (!verified) return;
+                        setBiometricLockEnabled(true);
+                        setBiometricEnabled(true);
+                        setPassMsg('ফিঙ্গারপ্রিন্ট অ্যাপ লক চালু হয়েছে।');
+                      } else {
+                        setBiometricLockEnabled(false);
+                        setBiometricEnabled(false);
+                        setPassMsg('ফিঙ্গারপ্রিন্ট অ্যাপ লক বন্ধ করা হয়েছে।');
+                      }
+                    }}
+                    className={`min-h-[38px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer ${
+                      biometricEnabled
+                        ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-200'
+                        : 'border-white/15 bg-white/[0.05] text-white hover:bg-white/10'
+                    }`}
+                  >
+                    <Fingerprint className="w-3.5 h-3.5" />
+                    {biometricEnabled ? 'ফিঙ্গারপ্রিন্ট লক: চালু' : 'ফিঙ্গারপ্রিন্ট লক চালু করুন'}
+                  </button>
+                )}
               </div>
             </div>
 
