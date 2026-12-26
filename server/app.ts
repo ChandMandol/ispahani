@@ -536,6 +536,75 @@ export function createApiApp(): express.Express {
     }
   });
 
+  app.get('/api/auth/google/oauth', (req, res) => {
+    const clientId = getGoogleClientId();
+    if (!clientId) {
+      res.status(500).send('GOOGLE_CLIENT_ID কনফিগার করা নেই।');
+      return;
+    }
+    const proto = req.headers['x-forwarded-proto'] === 'https' || req.secure ? 'https' : 'http';
+    const host = req.headers.host || 'khelalive24.vercel.app';
+    const redirectUri = `${proto}://${host}/api/auth/google/callback`;
+    const isApp = req.query.app === '1';
+    const params = new URLSearchParams({
+      client_id: clientId,
+      redirect_uri: redirectUri,
+      response_type: 'code',
+      scope: 'openid email profile',
+      prompt: 'select_account',
+      state: isApp ? 'app' : 'web',
+    });
+    res.redirect(`https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`);
+  });
+
+  app.get('/api/auth/google/callback', async (req, res) => {
+    const code = typeof req.query.code === 'string' ? req.query.code : '';
+    const stateParam = typeof req.query.state === 'string' ? req.query.state : 'web';
+    const isApp = stateParam === 'app';
+    const clientId = getGoogleClientId();
+    const clientSecret = (process.env.GOOGLE_CLIENT_SECRET || '').trim();
+    if (!code || !clientId || !clientSecret) {
+      const errUrl = isApp
+        ? 'com.khelalive.app://auth?error=missing_config'
+        : '/login?gerror=missing_config';
+      res.redirect(errUrl);
+      return;
+    }
+    const proto = req.headers['x-forwarded-proto'] === 'https' || req.secure ? 'https' : 'http';
+    const host = req.headers.host || 'khelalive24.vercel.app';
+    const redirectUri = `${proto}://${host}/api/auth/google/callback`;
+    try {
+      const tokenResp = await fetch('https://oauth2.googleapis.com/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          code,
+          client_id: clientId,
+          client_secret: clientSecret,
+          redirect_uri: redirectUri,
+          grant_type: 'authorization_code',
+        }).toString(),
+      });
+      const tokenData = (await tokenResp.json()) as { id_token?: string };
+      if (!tokenResp.ok || !tokenData.id_token) {
+        res.redirect(isApp ? 'com.khelalive.app://auth?error=token_failed' : '/login?gerror=1');
+        return;
+      }
+      const result = await loginWithGoogle(tokenData.id_token);
+      if (!result.ok) {
+        res.redirect(isApp ? 'com.khelalive.app://auth?error=auth_failed' : '/login?gerror=1');
+        return;
+      }
+      if (isApp) {
+        res.redirect(`com.khelalive.app://auth?token=${encodeURIComponent(result.token)}`);
+      } else {
+        res.redirect(`/login?gtoken=${encodeURIComponent(result.token)}`);
+      }
+    } catch {
+      res.redirect(isApp ? 'com.khelalive.app://auth?error=server_error' : '/login?gerror=1');
+    }
+  });
+
   app.put('/api/auth/profile', async (req, res) => {
     const user = await requireReadyUser(req, res);
     if (!user) return;

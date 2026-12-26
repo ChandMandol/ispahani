@@ -1,3 +1,5 @@
+import { App as CapApp } from '@capacitor/app';
+import { Browser } from '@capacitor/browser';
 import { Capacitor } from '@capacitor/core';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { BiometricAuth } from '@aparajita/capacitor-biometric-auth';
@@ -96,4 +98,33 @@ export async function promptBiometricUnlock(reason = 'KhelaLive অ্যাক�
   } catch {
     return false;
   }
+}
+
+export async function openNativeGoogleOAuth(): Promise<void> {
+  if (!isNativeApp()) return;
+  const url = `${getApiBaseUrl()}/api/auth/google/oauth?app=1`;
+  await Browser.open({ url, presentationStyle: 'popover' });
+}
+
+export function listenNativeAuthCallback(
+  onResult: (payload: { token?: string; error?: string }) => void
+): () => void {
+  if (!isNativeApp()) return () => {};
+  let removed = false;
+  const handlePromise = CapApp.addListener('appUrlOpen', ({ url }) => {
+    if (removed || !url.startsWith('com.khelalive.app://auth')) return;
+    Browser.close().catch(() => {});
+    try {
+      const parsed = new URL(url);
+      const token = parsed.searchParams.get('token') ?? undefined;
+      const error = parsed.searchParams.get('error') ?? undefined;
+      onResult({ token, error });
+    } catch {
+      onResult({ error: 'invalid_callback' });
+    }
+  });
+  return () => {
+    removed = true;
+    void handlePromise.then((h) => h.remove());
+  };
 }
