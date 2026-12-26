@@ -6,6 +6,7 @@ import {
   Copy,
   ExternalLink,
   Fingerprint,
+  Home,
   KeyRound,
   LogIn,
   LogOut,
@@ -800,7 +801,7 @@ export default function UserPortal({
       </AnimatePresence>
 
       {/* Main Content */}
-      <main className="flex-1 min-w-0 max-w-5xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-7 space-y-6 pb-16">
+      <main className="flex-1 min-w-0 max-w-5xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-7 space-y-6 pb-24 lg:pb-16">
         {/* Top Greeting & KPI Cards */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -1529,6 +1530,48 @@ export default function UserPortal({
           </div>
         ))}
       </main>
+
+      {/* Mobile Bottom Navigation Bar */}
+      <nav
+        aria-label="ড্যাশবোর্ড মোবাইল নেভিগেশন"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-[#080d22]/95 backdrop-blur-xl border-t border-white/12 pb-[env(safe-area-inset-bottom,0px)]"
+      >
+        <div className="grid grid-cols-4 h-14">
+          {(
+            [
+              ['tournaments', 'টুর্নামেন্ট', Trophy],
+              ['create', 'তৈরি করুন', Plus],
+              ['profile', 'প্রোফাইল', UserCheck],
+            ] as const
+          ).map(([key, label, Icon]) => {
+            const active = dashTab === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => {
+                  setDashTab(key);
+                  if (key === 'profile') setProfileName(user.name);
+                }}
+                className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold active:scale-95 transition-transform cursor-pointer ${
+                  active ? 'text-cyan-300' : 'text-[#8d97c4]'
+                }`}
+              >
+                <Icon className="w-4 h-4" />
+                {label}
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => onNavigate('/')}
+            className="flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold text-[#ffcf4a] active:scale-95 transition-transform cursor-pointer"
+          >
+            <Home className="w-4 h-4" />
+            হোম
+          </button>
+        </div>
+      </nav>
     </div>
   );
 }

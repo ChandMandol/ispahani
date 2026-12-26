@@ -811,42 +811,48 @@ export default function DynamicTournamentView({
 
         {/* View Mode Switcher (Default: Flow Chart <-> Card View) */}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-          <div className="inline-flex p-1 rounded-2xl bg-white/[0.05] border border-white/12 w-full sm:w-auto">
+          <div
+            className={`grid ${
+              state.format === 'group_knockout' && state.groupConfig
+                ? 'grid-cols-3'
+                : 'grid-cols-2'
+            } sm:inline-flex p-1 rounded-2xl bg-white/[0.05] border border-white/12 w-full sm:w-auto gap-1`}
+          >
             <button
               type="button"
               onClick={() => setViewMode('bracket')}
-              className={`flex-1 sm:flex-none min-h-[40px] px-4 py-1.5 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+              className={`min-h-[38px] sm:min-h-[40px] px-2 sm:px-4 py-1.5 rounded-xl text-[11px] sm:text-sm font-semibold inline-flex items-center justify-center gap-1 sm:gap-1.5 cursor-pointer transition-colors whitespace-nowrap ${
                 viewMode === 'bracket'
                   ? 'bg-gradient-to-r from-[#7c5cff] to-[#ff4fa3] text-white shadow-md'
                   : 'text-[#8d97c4] hover:text-white'
               }`}
             >
-              <GitBranch className="w-4 h-4" />
+              <GitBranch className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
               ফ্লো চার্ট
             </button>
             <button
               type="button"
               onClick={() => setViewMode('cards')}
-              className={`flex-1 sm:flex-none min-h-[40px] px-4 py-1.5 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+              className={`min-h-[38px] sm:min-h-[40px] px-2 sm:px-4 py-1.5 rounded-xl text-[11px] sm:text-sm font-semibold inline-flex items-center justify-center gap-1 sm:gap-1.5 cursor-pointer transition-colors whitespace-nowrap ${
                 viewMode === 'cards'
                   ? 'bg-gradient-to-r from-[#7c5cff] to-[#ff4fa3] text-white shadow-md'
                   : 'text-[#8d97c4] hover:text-white'
               }`}
             >
-              <LayoutGrid className="w-4 h-4" />
+              <LayoutGrid className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
               কার্ড ভিউ
             </button>
             {state.format === 'group_knockout' && state.groupConfig && (
               <button
                 type="button"
                 onClick={() => setViewMode('standings')}
-                className={`flex-1 sm:flex-none min-h-[40px] px-4 py-1.5 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+                className={`min-h-[38px] sm:min-h-[40px] px-2 sm:px-4 py-1.5 rounded-xl text-[11px] sm:text-sm font-semibold inline-flex items-center justify-center gap-1 sm:gap-1.5 cursor-pointer transition-colors whitespace-nowrap ${
                   viewMode === 'standings'
                     ? 'bg-gradient-to-r from-[#7c5cff] to-[#ff4fa3] text-white shadow-md'
                     : 'text-[#8d97c4] hover:text-white'
                 }`}
               >
-                <Table2 className="w-4 h-4" />
+                <Table2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
                 পয়েন্ট টেবিল
               </button>
             )}
@@ -1222,11 +1228,11 @@ export default function DynamicTournamentView({
         return (
           <div
             onClick={() => setSelectedMatchNo(null)}
-            className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[#040714]/80 backdrop-blur-md"
+            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-[#040714]/80 backdrop-blur-md"
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-3xl max-h-[88vh] overflow-y-auto rounded-3xl border border-white/15 bg-[#0b1128] p-5 sm:p-6 space-y-5 shadow-2xl"
+              className="w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl border border-white/15 bg-[#0b1128] p-4 sm:p-6 space-y-4 sm:space-y-5 shadow-2xl"
             >
               <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
                 <div>
@@ -1644,11 +1650,11 @@ export default function DynamicTournamentView({
         return (
           <div
             onClick={() => setSelectedPlayer(null)}
-            className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-4 bg-[#040714]/85 backdrop-blur-md"
+            className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-[#040714]/85 backdrop-blur-md"
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-lg max-h-[85vh] overflow-y-auto rounded-3xl border border-white/15 bg-[#0b1128] p-5 sm:p-6 space-y-5 shadow-2xl"
+              className="w-full max-w-lg max-h-[88vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl border border-white/15 bg-[#0b1128] p-4 sm:p-6 space-y-4 sm:space-y-5 shadow-2xl"
             >
               <div className="flex items-start justify-between gap-3 border-b border-white/10 pb-4">
                 <div className="flex items-center gap-3.5 min-w-0">
