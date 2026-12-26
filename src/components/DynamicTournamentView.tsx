@@ -782,16 +782,103 @@ export default function DynamicTournamentView({
         )}
       </AnimatePresence>
 
-      <section className="max-w-[1200px] w-full mx-auto px-3 sm:px-6 pt-4 sm:pt-6 space-y-3 sm:space-y-4">
-        <div className="space-y-1">
-          <div className="text-xs sm:text-sm font-medium text-[#ffcf4a]">{state.subtitle}</div>
-          <h1 className="font-bangla-display text-xl sm:text-4xl font-extrabold text-white">
+      <section className="max-w-[1200px] w-full mx-auto px-3 sm:px-6 pt-3 sm:pt-5 space-y-3 sm:space-y-4">
+        {/* Stadium Hero Banner Card */}
+        <div className="relative overflow-hidden rounded-3xl border border-[#a3e635]/25 bg-gradient-to-br from-[#0e2618] via-[#0c1622] to-[#080d18] p-4 sm:p-6 shadow-xl space-y-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            {state.subtitle && (
+              <span className="px-3 py-0.5 rounded-full bg-[#a3e635] text-slate-950 text-[11px] font-extrabold">
+                {state.subtitle}
+              </span>
+            )}
+            <span className="px-2.5 py-0.5 rounded-full bg-white/10 text-[11px] font-semibold text-slate-200">
+              {toBn(state.teamCount)} দল
+            </span>
+          </div>
+          <h1 className="font-bangla-display text-2xl sm:text-4xl font-extrabold text-white leading-tight">
             {state.title}
           </h1>
           <p className="text-xs sm:text-sm text-slate-300">
-            ভেন্যু: {state.venue} · {toBn(state.teamCount)} দল · নকআউট ব্র্যাকেট
+            ভেন্যু: {state.venue} · {state.format === 'group_knockout' ? 'গ্রুপ + নকআউট' : 'নকআউট ব্র্যাকেট'}
           </p>
         </div>
+
+        {/* Featured Live Match Progress Card (using existing live match data) */}
+        {(() => {
+          const liveDef = state.bracket.find((d) => {
+            const r = state.matches[d.matchNo];
+            if (!r || r.done) return false;
+            return Boolean(r.startedAt || (r.elapsedSeconds ?? 0) > 0 || (isValidScore(r.sa) && isValidScore(r.sb)));
+          });
+          if (!liveDef) return null;
+          const liveRec = state.matches[liveDef.matchNo]!;
+          const [tAId, tBId] = resolveDynamicMatchTeams(
+            liveDef.matchNo,
+            state.bracket,
+            state.matches,
+            new Set(),
+            state.groupConfig
+          );
+          const tA = tAId ? state.teams[tAId] ?? null : null;
+          const tB = tBId ? state.teams[tBId] ?? null : null;
+          const liveClock = getMatchElapsedClock(
+            liveRec,
+            nowMs,
+            state.halfMinutes ?? 45,
+            state.etHalfMinutes ?? 15
+          );
+          const mins = getMatchElapsedMinutes(liveRec, nowMs);
+          const fullMins = Math.max(10, (state.halfMinutes ?? 45) * 2);
+          const pct = Math.max(4, Math.min(100, Math.round((mins / fullMins) * 100)));
+          return (
+            <div
+              onClick={() => setSelectedMatchNo(liveDef.matchNo)}
+              className="rounded-3xl border border-white/12 bg-[#0c1322]/95 p-4 sm:p-5 space-y-4 shadow-xl cursor-pointer hover:border-[#a3e635]/40 transition-colors"
+            >
+              <div className="flex justify-center">
+                <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-[#a3e635] text-slate-950 text-[11px] font-extrabold tabular-nums">
+                  <span className="w-2 h-2 rounded-full bg-slate-950 animate-pulse" />
+                  LIVE · {liveRec.paused ? `⏸ ${liveClock}` : liveClock || 'লাইভ'}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-3 text-center">
+                <div className="flex-1 flex flex-col items-center gap-1.5 min-w-0">
+                  <TeamBadge team={tA} />
+                  <span className="text-xs sm:text-sm font-bold text-white truncate max-w-full">
+                    {tA?.name ?? 'দল ১'}
+                  </span>
+                </div>
+                <div className="text-3xl sm:text-4xl font-black text-white tabular-nums px-2">
+                  {toBn(liveRec.sa ?? 0)} - {toBn(liveRec.sb ?? 0)}
+                </div>
+                <div className="flex-1 flex flex-col items-center gap-1.5 min-w-0">
+                  <TeamBadge team={tB} />
+                  <span className="text-xs sm:text-sm font-bold text-white truncate max-w-full">
+                    {tB?.name ?? 'দল ২'}
+                  </span>
+                </div>
+              </div>
+              <div className="space-y-1.5 pt-1">
+                <div className="relative h-1.5 rounded-full bg-white/12">
+                  <div
+                    className="h-full rounded-full bg-[#a3e635] transition-all"
+                    style={{ width: `${pct}%` }}
+                  />
+                  <span
+                    className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 text-xs leading-none"
+                    style={{ left: `${pct}%` }}
+                  >
+                    ⚽
+                  </span>
+                </div>
+                <div className="flex justify-between text-[10px] text-[#8d97c4]">
+                  <span>১ম অর্ধ</span>
+                  <span>২য় অর্ধ</span>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
 
         {state.bannerDataUrl && (
           <div className="relative aspect-[16/9] sm:aspect-[8/3] rounded-2xl overflow-hidden border border-white/12 bg-[#0b122c]">
@@ -809,50 +896,44 @@ export default function DynamicTournamentView({
           </div>
         )}
 
-        {/* View Mode Switcher (Default: Flow Chart <-> Card View) */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-          <div
-            className={`grid ${
-              state.format === 'group_knockout' && state.groupConfig
-                ? 'grid-cols-3'
-                : 'grid-cols-2'
-            } sm:inline-flex p-1 rounded-2xl bg-white/[0.05] border border-white/12 w-full sm:w-auto gap-1`}
-          >
+        {/* View Mode Switcher (Underline Sports App Tabs) */}
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-1 border-b border-white/10">
+          <div className="flex items-center gap-4 sm:gap-6 w-full sm:w-auto overflow-x-auto">
             <button
               type="button"
               onClick={() => setViewMode('bracket')}
-              className={`min-h-[38px] sm:min-h-[40px] px-2 sm:px-4 py-1.5 rounded-xl text-[11px] sm:text-sm font-semibold inline-flex items-center justify-center gap-1 sm:gap-1.5 cursor-pointer transition-colors whitespace-nowrap ${
+              className={`min-h-[42px] pb-2 text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap border-b-2 ${
                 viewMode === 'bracket'
-                  ? 'bg-gradient-to-r from-[#7c5cff] to-[#ff4fa3] text-white shadow-md'
-                  : 'text-[#8d97c4] hover:text-white'
+                  ? 'border-[#a3e635] text-white'
+                  : 'border-transparent text-[#8d97c4] hover:text-white'
               }`}
             >
-              <GitBranch className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+              <GitBranch className={`w-3.5 h-3.5 ${viewMode === 'bracket' ? 'text-[#a3e635]' : ''}`} />
               ফ্লো চার্ট
             </button>
             <button
               type="button"
               onClick={() => setViewMode('cards')}
-              className={`min-h-[38px] sm:min-h-[40px] px-2 sm:px-4 py-1.5 rounded-xl text-[11px] sm:text-sm font-semibold inline-flex items-center justify-center gap-1 sm:gap-1.5 cursor-pointer transition-colors whitespace-nowrap ${
+              className={`min-h-[42px] pb-2 text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap border-b-2 ${
                 viewMode === 'cards'
-                  ? 'bg-gradient-to-r from-[#7c5cff] to-[#ff4fa3] text-white shadow-md'
-                  : 'text-[#8d97c4] hover:text-white'
+                  ? 'border-[#a3e635] text-white'
+                  : 'border-transparent text-[#8d97c4] hover:text-white'
               }`}
             >
-              <LayoutGrid className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+              <LayoutGrid className={`w-3.5 h-3.5 ${viewMode === 'cards' ? 'text-[#a3e635]' : ''}`} />
               কার্ড ভিউ
             </button>
             {state.format === 'group_knockout' && state.groupConfig && (
               <button
                 type="button"
                 onClick={() => setViewMode('standings')}
-                className={`min-h-[38px] sm:min-h-[40px] px-2 sm:px-4 py-1.5 rounded-xl text-[11px] sm:text-sm font-semibold inline-flex items-center justify-center gap-1 sm:gap-1.5 cursor-pointer transition-colors whitespace-nowrap ${
+                className={`min-h-[42px] pb-2 text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap border-b-2 ${
                   viewMode === 'standings'
-                    ? 'bg-gradient-to-r from-[#7c5cff] to-[#ff4fa3] text-white shadow-md'
-                    : 'text-[#8d97c4] hover:text-white'
+                    ? 'border-[#a3e635] text-white'
+                    : 'border-transparent text-[#8d97c4] hover:text-white'
                 }`}
               >
-                <Table2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                <Table2 className={`w-3.5 h-3.5 ${viewMode === 'standings' ? 'text-[#a3e635]' : ''}`} />
                 পয়েন্ট টেবিল
               </button>
             )}

@@ -32,6 +32,7 @@ export default function LandingPage({
   const [loading, setLoading] = useState(true);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [listFilter, setListFilter] = useState<'all' | 'live' | 'knockout' | 'group_knockout'>('all');
   const isLoggedIn = Boolean(getStoredUserToken());
 
   useEffect(() => {
@@ -77,8 +78,8 @@ export default function LandingPage({
               className="h-8 sm:h-10 w-auto object-contain rounded-lg shrink-0"
             />
             <div className="min-w-0">
-              <div className="font-bangla-display text-sm sm:text-lg font-extrabold text-white leading-tight tracking-wide truncate">
-                KhelaLive
+              <div className="font-bangla-display text-base sm:text-xl font-extrabold text-white leading-tight tracking-wide truncate">
+                Khela<span className="text-[#a3e635]">Live</span>
               </div>
               <div className="text-[11px] text-[#8d97c4] hidden sm:block">
                 নকআউট ব্র্যাকেট ও লাইভ স্কোরবোর্ড
@@ -104,7 +105,7 @@ export default function LandingPage({
             <button
               type="button"
               onClick={() => onNavigate('/dashboard')}
-              className="min-h-[38px] px-4 rounded-xl text-xs font-semibold bg-gradient-to-r from-[#7c5cff] to-[#ff4fa3] text-white shadow-lg hover:opacity-95 cursor-pointer"
+              className="min-h-[38px] px-4 rounded-xl text-xs font-bold bg-[#a3e635] text-slate-950 shadow-lg hover:bg-[#bef264] cursor-pointer"
             >
               টুর্নামেন্ট তৈরি করুন
             </button>
@@ -235,7 +236,7 @@ export default function LandingPage({
             <button
               type="button"
               onClick={() => onNavigate('/dashboard')}
-              className="w-full sm:w-auto min-h-[46px] sm:min-h-[48px] px-6 py-3 rounded-2xl text-sm font-bold bg-gradient-to-r from-[#7c5cff] to-[#ff4fa3] text-white shadow-[0_12px_36px_rgba(124,92,255,0.4)] inline-flex items-center justify-center gap-2 cursor-pointer hover:opacity-95 active:scale-[0.98] transition-transform"
+              className="w-full sm:w-auto min-h-[46px] sm:min-h-[48px] px-6 py-3 rounded-full text-sm font-bold bg-[#a3e635] text-slate-950 shadow-[0_12px_36px_rgba(163,230,53,0.3)] inline-flex items-center justify-center gap-2 cursor-pointer hover:bg-[#bef264] active:scale-[0.98] transition-transform"
             >
               {isLoggedIn ? 'ড্যাশবোর্ডে যান' : 'ফ্রি শুরু করুন'}
               <ArrowRight className="w-4 h-4" />
@@ -362,11 +363,81 @@ export default function LandingPage({
       {/* Published Tournaments List */}
       <section
         id="live-tournaments"
-        className="max-w-[1160px] w-full mx-auto px-4 sm:px-6 pb-16 space-y-5 flex-1"
+        className="max-w-[1160px] w-full mx-auto px-3 sm:px-6 pb-16 space-y-5 flex-1"
       >
+        {/* Featured Stadium Spotlight Card */}
+        {tournaments.length > 0 && (() => {
+          const featured =
+            tournaments.find((t) => (t.liveMatches?.length ?? 0) > 0) ?? tournaments[0];
+          const hasLive = (featured.liveMatches?.length ?? 0) > 0;
+          return (
+            <div
+              onClick={() => onNavigate(`/t/${featured.slug}`)}
+              className="relative overflow-hidden rounded-3xl border border-[#a3e635]/30 bg-gradient-to-br from-[#0e2618] via-[#0c1622] to-[#080d18] p-5 sm:p-6 shadow-2xl cursor-pointer active:scale-[0.99] transition-transform"
+            >
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -right-10 -bottom-10 w-44 h-44 rounded-full bg-[#a3e635]/15 blur-2xl"
+              />
+              <div className="relative z-10 space-y-3">
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#a3e635] text-slate-950 text-[11px] font-extrabold uppercase tracking-wide">
+                  <span
+                    className={`w-2 h-2 rounded-full bg-slate-950 ${
+                      hasLive ? 'animate-pulse' : ''
+                    }`}
+                  />
+                  {hasLive ? 'LIVE NOW' : 'চলমান আসর'}
+                </div>
+                <h2 className="font-bangla-display text-xl sm:text-3xl font-extrabold text-white leading-snug">
+                  {featured.title}
+                </h2>
+                <div className="flex flex-wrap items-center gap-3 text-xs text-slate-300">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Calendar className="w-3.5 h-3.5 text-[#a3e635]" />
+                    {featured.venue}
+                  </span>
+                  <span>·</span>
+                  <span>{toBn(featured.teamCount)} দল</span>
+                </div>
+                <div className="pt-1">
+                  <span className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#a3e635] text-slate-950 text-xs font-extrabold shadow-md">
+                    টুর্নামেন্ট দেখুন
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </span>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+
+        {/* Filter Pills */}
+        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+          {(
+            [
+              ['all', 'সব'],
+              ['live', 'লাইভ'],
+              ['knockout', 'নকআউট'],
+              ['group_knockout', 'গ্রুপ + নকআউট'],
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setListFilter(key)}
+              className={`shrink-0 min-h-[34px] px-4 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
+                listFilter === key
+                  ? 'bg-[#a3e635] text-slate-950 border-[#a3e635]'
+                  : 'bg-[#0e1525] text-slate-300 border-white/12 hover:border-white/25'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
         <div className="flex flex-wrap items-end justify-between gap-3 border-b border-white/10 pb-3">
           <div>
-            <h2 className="font-bangla-display text-xl sm:text-2xl font-bold text-white">
+            <h2 className="font-bangla-display text-lg sm:text-2xl font-bold text-white">
               প্রকাশিত টুর্নামেন্টসমূহ
             </h2>
             <p className="text-xs sm:text-sm text-[#8d97c4]">
@@ -446,7 +517,14 @@ export default function LandingPage({
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {tournaments.map((t) => (
+            {tournaments
+              .filter((t) => {
+                if (listFilter === 'live') return (t.liveMatches?.length ?? 0) > 0;
+                if (listFilter === 'knockout') return (t.format ?? 'knockout') === 'knockout';
+                if (listFilter === 'group_knockout') return t.format === 'group_knockout';
+                return true;
+              })
+              .map((t) => (
               <div
                 key={t.id}
                 className="rounded-2xl border border-white/12 bg-gradient-to-b from-[#111938]/90 to-[#0b1024]/95 p-5 flex flex-col justify-between gap-4 hover:border-cyan-400/45 hover:-translate-y-0.5 transition-all shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_12px_30px_rgba(0,0,0,0.35)]"
@@ -518,22 +596,22 @@ export default function LandingPage({
           <button
             type="button"
             onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-            className="flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold text-cyan-300 active:scale-95 transition-transform cursor-pointer"
+            className="flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold text-[#a3e635] border-t-2 border-[#a3e635] active:scale-95 transition-transform cursor-pointer"
           >
             <Home className="w-4 h-4" />
             হোম
           </button>
           <a
             href="#live-tournaments"
-            className="flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold text-slate-200 active:scale-95 transition-transform"
+            className="flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold text-slate-300 active:scale-95 transition-transform"
           >
-            <Radio className="w-4 h-4 text-emerald-400" />
+            <Trophy className="w-4 h-4" />
             টুর্নামেন্ট
           </a>
           <button
             type="button"
             onClick={() => onNavigate(isLoggedIn ? '/dashboard' : '/login')}
-            className="flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold text-[#ffcf4a] active:scale-95 transition-transform cursor-pointer"
+            className="flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold text-slate-300 active:scale-95 transition-transform cursor-pointer"
           >
             {isLoggedIn ? (
               <>
