@@ -3,7 +3,7 @@ import { StatusBar, Style } from '@capacitor/status-bar';
 import { BiometricAuth } from '@aparajita/capacitor-biometric-auth';
 
 const BIOMETRIC_PREF_KEY = 'khelalive_biometric_lock';
-const DEFAULT_API_BASE = 'https://interuniversity-football-tournament.vercel.app';
+const DEFAULT_API_BASE = 'https://khelalive24.vercel.app';
 
 export function isNativeApp(): boolean {
   return Capacitor.isNativePlatform();
@@ -23,6 +23,12 @@ export function getApiBaseUrl(): string {
  */
 export function installNativeFetchBridge(): void {
   if (!isNativeApp() || typeof window === 'undefined') return;
+  if (
+    window.location.hostname !== 'localhost' &&
+    window.location.protocol !== 'capacitor:'
+  ) {
+    return;
+  }
   const origFetch = window.fetch.bind(window);
   const apiBase = getApiBaseUrl();
 

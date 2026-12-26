@@ -5,7 +5,14 @@ const config: CapacitorConfig = {
   appName: 'KhelaLive',
   webDir: 'dist',
   server: {
+    url: 'https://khelalive24.vercel.app',
     androidScheme: 'https',
+    allowNavigation: [
+      'khelalive24.vercel.app',
+      'accounts.google.com',
+      '*.google.com',
+      '*.googleusercontent.com',
+    ],
   },
   plugins: {
     StatusBar: {
