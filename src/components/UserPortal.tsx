@@ -981,6 +981,10 @@ export default function UserPortal({
                         setBiometricEnabled(true);
                         setPassMsg('ফিঙ্গারপ্রিন্ট অ্যাপ লক চালু হয়েছে।');
                       } else {
+                        const verified = await promptBiometricUnlock(
+                          'ফিঙ্গারপ্রিন্ট লক বন্ধ করতে যাচাই করুন'
+                        );
+                        if (!verified) return;
                         setBiometricLockEnabled(false);
                         setBiometricEnabled(false);
                         setPassMsg('ফিঙ্গারপ্রিন্ট অ্যাপ লক বন্ধ করা হয়েছে।');
