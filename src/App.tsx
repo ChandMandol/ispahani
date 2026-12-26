@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import AdminDashboard from './components/AdminDashboard.tsx';
+import BiometricLockGate from './components/BiometricLockGate.tsx';
 import DynamicTournamentManage from './components/DynamicTournamentManage.tsx';
 import DynamicTournamentView from './components/DynamicTournamentView.tsx';
 import LandingPage from './components/LandingPage.tsx';
@@ -56,11 +57,23 @@ export default function App() {
   if (isAdmin) {
     pageNode = <AdminDashboard onNavigatePublic={() => navigate('/')} />;
   } else if (clean === '/login') {
-    pageNode = <UserPortal mode="login" onNavigate={navigate} />;
+    pageNode = (
+      <BiometricLockGate>
+        <UserPortal mode="login" onNavigate={navigate} />
+      </BiometricLockGate>
+    );
   } else if (clean === '/dashboard') {
-    pageNode = <UserPortal mode="dashboard" onNavigate={navigate} />;
+    pageNode = (
+      <BiometricLockGate>
+        <UserPortal mode="dashboard" onNavigate={navigate} />
+      </BiometricLockGate>
+    );
   } else if (manageMatch) {
-    pageNode = <DynamicTournamentManage slug={manageMatch[1]} onNavigate={navigate} />;
+    pageNode = (
+      <BiometricLockGate>
+        <DynamicTournamentManage slug={manageMatch[1]} onNavigate={navigate} />
+      </BiometricLockGate>
+    );
   } else if (viewMatch) {
     pageNode = <DynamicTournamentView slug={viewMatch[1]} onNavigate={navigate} />;
   } else {
