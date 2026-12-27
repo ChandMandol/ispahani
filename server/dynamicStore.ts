@@ -1259,7 +1259,7 @@ export async function setDynamicMatchPeriod(
   slug: string,
   userId: string,
   matchNo: number,
-  period: '1H' | 'HT' | '2H' | 'ET1' | 'ET_HT' | 'ET2' | 'PEN'
+  period: '1H' | 'HT' | '2H' | 'FT' | 'ET1' | 'ET_HT' | 'ET2' | 'PEN'
 ): Promise<{ ok: true; tournament: DynamicTournamentState } | { ok: false; error: string }> {
   const state = await getDynamicTournamentBySlug(slug);
   if (!state) return { ok: false, error: 'টুর্নামেন্ট পাওয়া যায়নি।' };
@@ -1304,6 +1304,14 @@ export async function setDynamicMatchPeriod(
       paused: false,
       elapsedSeconds: halfSec,
       period,
+    };
+  } else if (period === 'FT') {
+    state.matches[matchNo] = {
+      ...base,
+      startedAt: null,
+      paused: true,
+      elapsedSeconds: fullSec,
+      period: 'FT',
     };
   } else if (period === 'ET1') {
     state.matches[matchNo] = {

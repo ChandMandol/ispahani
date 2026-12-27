@@ -138,7 +138,7 @@ function DynamicMatchAdminCard({
   onTogglePauseMatch: (no: number, paused: boolean) => Promise<void>;
   onSetPeriod: (
     no: number,
-    period: '1H' | 'HT' | '2H' | 'ET1' | 'ET_HT' | 'ET2' | 'PEN'
+    period: '1H' | 'HT' | '2H' | 'FT' | 'ET1' | 'ET_HT' | 'ET2' | 'PEN'
   ) => Promise<void>;
   onAddEvent: (
     no: number,
@@ -621,7 +621,11 @@ function DynamicMatchAdminCard({
                     <Clock className="w-3.5 h-3.5" />
                     {elapsedClock}
                   </span>
-                  {!done && rec?.period !== 'HT' && rec?.period !== 'ET_HT' && rec?.period !== 'PEN' && (
+                  {!done &&
+                    rec?.period !== 'HT' &&
+                    rec?.period !== 'FT' &&
+                    rec?.period !== 'ET_HT' &&
+                    rec?.period !== 'PEN' && (
                     <button
                       type="button"
                       disabled={busy}
@@ -677,7 +681,17 @@ function DynamicMatchAdminCard({
                   ২য় অর্ধ শুরু ({toBn(state.halfMinutes ?? 45)}&apos;)
                 </button>
               )}
-              {!done && rec?.period === '2H' && isDraw && (
+              {!done && rec?.period === '2H' && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => onSetPeriod(def.matchNo, 'FT')}
+                  className="min-h-[36px] px-3 rounded-lg text-xs font-semibold border border-emerald-400/40 bg-emerald-500/20 text-emerald-200 cursor-pointer"
+                >
+                  ম্যাচ শেষ করুন ({toBn((state.halfMinutes ?? 45) * 2)}&apos;)
+                </button>
+              )}
+              {!done && (rec?.period === '2H' || rec?.period === 'FT') && isDraw && !isGroupMatch && (
                 <>
                   <button
                     type="button"

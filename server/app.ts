@@ -930,6 +930,7 @@ export function createApiApp(): express.Express {
       period !== '1H' &&
       period !== 'HT' &&
       period !== '2H' &&
+      period !== 'FT' &&
       period !== 'ET1' &&
       period !== 'ET_HT' &&
       period !== 'ET2' &&

@@ -13,6 +13,7 @@ import {
   getDynamicWinnerTeamId,
   getMatchElapsedClock,
   getMatchElapsedMinutes,
+  getMatchElapsedSeconds,
   getPlayerTournamentHistory,
   getTeamMatchPlayerStats,
   getTournamentTopScorers,
@@ -850,9 +851,25 @@ export default function DynamicTournamentView({
             state.halfMinutes ?? 45,
             state.etHalfMinutes ?? 15
           );
-          const mins = getMatchElapsedMinutes(liveRec, nowMs);
-          const fullMins = Math.max(10, (state.halfMinutes ?? 45) * 2);
-          const pct = Math.max(4, Math.min(100, Math.round((mins / fullMins) * 100)));
+          const totalSec = getMatchElapsedSeconds(liveRec, nowMs);
+          const halfSec = Math.max(5, Math.min(60, Math.floor(state.halfMinutes ?? 45))) * 60;
+          const fullSec = halfSec * 2;
+          let pct = 0;
+          if (liveRec.period === 'HT') {
+            pct = 50;
+          } else if (
+            liveRec.period === 'FT' ||
+            liveRec.period === 'ET1' ||
+            liveRec.period === 'ET_HT' ||
+            liveRec.period === 'ET2' ||
+            liveRec.period === 'PEN'
+          ) {
+            pct = 100;
+          } else if (liveRec.period === '2H') {
+            pct = Math.min(100, Math.max(50, (totalSec / fullSec) * 100));
+          } else {
+            pct = Math.min(50, Math.max(0, (totalSec / fullSec) * 100));
+          }
           return (
             <div
               onClick={() => setSelectedMatchNo(liveDef.matchNo)}
@@ -860,8 +877,14 @@ export default function DynamicTournamentView({
             >
               <div className="flex justify-center">
                 <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-[#a3e635] text-slate-950 text-[11px] font-extrabold tabular-nums">
-                  <span className="w-2 h-2 rounded-full bg-slate-950 animate-pulse" />
-                  LIVE · {liveRec.paused ? `⏸ ${liveClock}` : liveClock || 'লাইভ'}
+                  <span
+                    className={`w-2 h-2 rounded-full bg-slate-950 ${
+                      liveRec.paused || liveRec.period === 'FT' ? '' : 'animate-pulse'
+                    }`}
+                  />
+                  {liveRec.period === 'FT'
+                    ? 'FULL TIME'
+                    : `LIVE · ${liveRec.paused ? `⏸ ${liveClock}` : liveClock || 'লাইভ'}`}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-3 text-center">
@@ -884,12 +907,12 @@ export default function DynamicTournamentView({
               <div className="space-y-1.5 pt-1">
                 <div className="relative h-1.5 rounded-full bg-white/12">
                   <div
-                    className="h-full rounded-full bg-[#a3e635] transition-all"
-                    style={{ width: `${pct}%` }}
+                    className="h-full rounded-full bg-[#a3e635] transition-all duration-700 ease-linear"
+                    style={{ width: `${pct.toFixed(2)}%` }}
                   />
                   <span
-                    className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 text-xs leading-none"
-                    style={{ left: `${pct}%` }}
+                    className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 text-xs leading-none transition-all duration-700 ease-linear"
+                    style={{ left: `${pct.toFixed(2)}%` }}
                   >
                     ⚽
                   </span>

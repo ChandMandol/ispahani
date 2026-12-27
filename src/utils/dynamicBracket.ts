@@ -213,6 +213,7 @@ export function getMatchElapsedClock(
   if (rec.period === 'HT') return 'হাফটাইম';
   if (rec.period === 'ET_HT') return 'ET হাফটাইম';
   if (rec.period === 'PEN') return 'সময় শেষ · এখন পেনাল্টি';
+  if (rec.period === 'FT' && !rec.done) return 'ফুল টাইম (FT)';
 
   const totalSec = getMatchElapsedSeconds(rec, nowMs);
   const mins = Math.floor(totalSec / 60);
