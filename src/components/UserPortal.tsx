@@ -93,6 +93,7 @@ export default function UserPortal({
   const [myTournaments, setMyTournaments] = useState<DynamicTournamentSummary[]>([]);
   const [loadingList, setLoadingList] = useState(false);
   const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
+  const [confirmDeleteSlug, setConfirmDeleteSlug] = useState<string | null>(null);
 
   // Profile Edit & Password Change
   const [editingProfile, setEditingProfile] = useState(false);
@@ -1579,7 +1580,9 @@ export default function UserPortal({
                   {t.ownerId === user.id && (
                     <button
                       type="button"
-                      onClick={() => handleDelete(t.slug)}
+                      onClick={() =>
+                        setConfirmDeleteSlug((prev) => (prev === t.slug ? null : t.slug))
+                      }
                       className="ml-auto min-h-[38px] px-3 rounded-xl text-xs text-rose-300 border border-rose-400/20 hover:bg-rose-500/10 inline-flex items-center gap-1 cursor-pointer"
                       title="মুছে ফেলুন"
                     >
@@ -1587,6 +1590,33 @@ export default function UserPortal({
                     </button>
                   )}
                 </div>
+
+                {confirmDeleteSlug === t.slug && t.ownerId === user.id && (
+                  <div className="rounded-xl bg-rose-500/15 border border-rose-400/35 p-3 flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-medium text-rose-200">
+                      এই টুর্নামেন্টটি চিরতরে মুছে ফেলতে চান?
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          setConfirmDeleteSlug(null);
+                          await handleDelete(t.slug);
+                        }}
+                        className="min-h-[32px] px-3 rounded-lg text-xs font-semibold bg-rose-500 text-white hover:bg-rose-600 cursor-pointer"
+                      >
+                        হ্যাঁ, মুছুন
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteSlug(null)}
+                        className="min-h-[32px] px-2.5 rounded-lg text-xs border border-white/15 bg-white/[0.06] text-slate-200 hover:bg-white/10 cursor-pointer"
+                      >
+                        বাতিল
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             ))}
           </div>
