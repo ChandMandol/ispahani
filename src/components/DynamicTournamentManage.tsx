@@ -1619,6 +1619,14 @@ export default function DynamicTournamentManage({
           <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
             <button
               type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="মেনু খুলুন"
+              className="sm:hidden min-h-[34px] min-w-[34px] p-1.5 rounded-xl border border-white/15 bg-white/[0.06] text-white inline-flex items-center justify-center cursor-pointer shrink-0"
+            >
+              <Menu className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
               onClick={() => onNavigate('/dashboard')}
               className="min-h-[34px] sm:min-h-[38px] px-2.5 sm:px-3 rounded-xl border border-white/15 bg-white/[0.05] text-[11px] sm:text-xs font-medium text-white inline-flex items-center gap-1 cursor-pointer shrink-0"
             >
@@ -1655,15 +1663,6 @@ export default function DynamicTournamentManage({
               লাইভ ভিউ
             </button>
           </div>
-
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen(true)}
-            aria-label="মেনু খুলুন"
-            className="sm:hidden min-h-[34px] min-w-[34px] p-1.5 rounded-xl border border-white/15 bg-white/[0.06] text-white inline-flex items-center justify-center cursor-pointer shrink-0"
-          >
-            <Menu className="w-4 h-4" />
-          </button>
         </div>
       </header>
 
@@ -1679,11 +1678,11 @@ export default function DynamicTournamentManage({
               className="fixed inset-0 bg-black/70 backdrop-blur-sm"
             />
             <motion.aside
-              initial={{ x: '100%' }}
+              initial={{ x: '-100%' }}
               animate={{ x: 0 }}
-              exit={{ x: '100%' }}
+              exit={{ x: '-100%' }}
               transition={{ type: 'spring', stiffness: 340, damping: 32 }}
-              className="fixed inset-y-0 right-0 w-72 max-w-[82vw] bg-[#0b1128] border-l border-white/15 p-5 flex flex-col justify-between shadow-2xl"
+              className="fixed inset-y-0 left-0 w-72 max-w-[82vw] bg-[#0b1128] border-r border-white/15 p-5 flex flex-col justify-between shadow-2xl"
             >
               <div className="space-y-5">
                 <div className="flex items-center justify-between border-b border-white/10 pb-3.5">

@@ -67,25 +67,35 @@ export default function LandingPage({
       {/* Sticky Navbar */}
       <header className="sticky top-0 z-40 w-full bg-[#060a1a]/90 backdrop-blur-md border-b border-white/10">
         <div className="max-w-[1160px] mx-auto px-3 sm:px-6 py-2.5 sm:py-3.5 flex items-center justify-between gap-2">
-          <button
-            type="button"
-            onClick={() => onNavigate('/')}
-            className="flex items-center gap-2 sm:gap-2.5 text-left cursor-pointer min-w-0"
-          >
-            <img
-              src="/logo.png"
-              alt="KhelaLive"
-              className="h-8 sm:h-10 w-auto object-contain rounded-lg shrink-0"
-            />
-            <div className="min-w-0">
-              <div className="font-bangla-display text-base sm:text-xl font-extrabold text-white leading-tight tracking-wide truncate">
-                Khela<span className="text-[#a3e635]">Live</span>
+          <div className="flex items-center gap-2 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="মেনু খুলুন"
+              className="sm:hidden min-h-[36px] min-w-[36px] p-1.5 rounded-xl border border-white/15 bg-white/[0.06] text-white inline-flex items-center justify-center cursor-pointer shrink-0"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('/')}
+              className="flex items-center gap-2 sm:gap-2.5 text-left cursor-pointer min-w-0"
+            >
+              <img
+                src="/logo.png"
+                alt="KhelaLive"
+                className="h-8 sm:h-10 w-auto object-contain rounded-lg shrink-0"
+              />
+              <div className="min-w-0">
+                <div className="font-bangla-display text-base sm:text-xl font-extrabold text-white leading-tight tracking-wide truncate">
+                  Khela<span className="text-[#a3e635]">Live</span>
+                </div>
+                <div className="text-[11px] text-[#8d97c4] hidden sm:block">
+                  নকআউট ব্র্যাকেট ও লাইভ স্কোরবোর্ড
+                </div>
               </div>
-              <div className="text-[11px] text-[#8d97c4] hidden sm:block">
-                নকআউট ব্র্যাকেট ও লাইভ স্কোরবোর্ড
-              </div>
-            </div>
-          </button>
+            </button>
+          </div>
 
           <div className="hidden sm:flex items-center gap-3 shrink-0">
             <a
@@ -110,15 +120,6 @@ export default function LandingPage({
               টুর্নামেন্ট তৈরি করুন
             </button>
           </div>
-
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen(true)}
-            aria-label="মেনু খুলুন"
-            className="sm:hidden min-h-[36px] min-w-[36px] p-2 rounded-xl border border-white/15 bg-white/[0.06] text-white inline-flex items-center justify-center cursor-pointer shrink-0"
-          >
-            <Menu className="w-5 h-5" />
-          </button>
         </div>
       </header>
 
@@ -134,11 +135,11 @@ export default function LandingPage({
               className="fixed inset-0 bg-black/70 backdrop-blur-sm"
             />
             <motion.aside
-              initial={{ x: '100%' }}
+              initial={{ x: '-100%' }}
               animate={{ x: 0 }}
-              exit={{ x: '100%' }}
+              exit={{ x: '-100%' }}
               transition={{ type: 'spring', stiffness: 340, damping: 32 }}
-              className="fixed inset-y-0 right-0 w-72 max-w-[82vw] bg-[#0b1128] border-l border-white/15 p-5 flex flex-col justify-between shadow-2xl"
+              className="fixed inset-y-0 left-0 w-72 max-w-[82vw] bg-[#0b1128] border-r border-white/15 p-5 flex flex-col justify-between shadow-2xl"
             >
               <div className="space-y-5">
                 <div className="flex items-center justify-between border-b border-white/10 pb-3.5">
