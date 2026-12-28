@@ -19,6 +19,13 @@ export function getApiBaseUrl(): string {
   return base.replace(/\/+$/, '');
 }
 
+export function getPublicTournamentUrl(slug: string): string {
+  if (typeof window === 'undefined' || isNativeApp() || window.location.hostname === 'localhost') {
+    return `${getApiBaseUrl()}/t/${slug}`;
+  }
+  return `${window.location.origin}/t/${slug}`;
+}
+
 /**
  * When running inside Capacitor Android/iOS, routes relative `/api/...` fetch calls
  * to the live backend URL so web and mobile share the exact same PostgreSQL database.

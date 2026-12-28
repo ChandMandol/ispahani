@@ -13,6 +13,7 @@ import {
   Menu,
   Pencil,
   Plus,
+  QrCode,
   Radio,
   Settings,
   Trash2,
@@ -29,6 +30,7 @@ import type {
 import { toBn } from '../utils/bracket.ts';
 import {
   checkBiometricAvailable,
+  getPublicTournamentUrl,
   isBiometricLockEnabled,
   isNativeApp,
   listenNativeAuthCallback,
@@ -36,6 +38,7 @@ import {
   promptBiometricUnlock,
   setBiometricLockEnabled,
 } from '../utils/nativeApp.ts';
+import TournamentQrModal from './TournamentQrModal.tsx';
 
 const TOKEN_STORAGE_KEY = 'ispahani_user_token';
 
@@ -94,6 +97,7 @@ export default function UserPortal({
   const [loadingList, setLoadingList] = useState(false);
   const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
   const [confirmDeleteSlug, setConfirmDeleteSlug] = useState<string | null>(null);
+  const [qrTournament, setQrTournament] = useState<DynamicTournamentSummary | null>(null);
 
   // Profile Edit & Password Change
   const [editingProfile, setEditingProfile] = useState(false);
@@ -1533,28 +1537,39 @@ export default function UserPortal({
                         </span>
                       )}
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const url = `${window.location.origin}/t/${t.slug}`;
-                        navigator.clipboard?.writeText(url).catch(() => {});
-                        setCopiedSlug(t.slug);
-                        setTimeout(() => setCopiedSlug(null), 2000);
-                      }}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/[0.06] border border-white/12 text-[11px] text-cyan-300 hover:bg-white/10 cursor-pointer"
-                    >
-                      {copiedSlug === t.slug ? (
-                        <>
-                          <Check className="w-3 h-3 text-[#b6ff3b]" />
-                          কপি হয়েছে
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="w-3 h-3" />
-                          লিংক কপি
-                        </>
-                      )}
-                    </button>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setQrTournament(t)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#a3e635]/15 border border-[#a3e635]/35 text-[11px] font-semibold text-[#a3e635] hover:bg-[#a3e635]/25 cursor-pointer"
+                        title="QR কোড দেখুন"
+                      >
+                        <QrCode className="w-3 h-3" />
+                        QR
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const url = getPublicTournamentUrl(t.slug);
+                          navigator.clipboard?.writeText(url).catch(() => {});
+                          setCopiedSlug(t.slug);
+                          setTimeout(() => setCopiedSlug(null), 2000);
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/[0.06] border border-white/12 text-[11px] text-cyan-300 hover:bg-white/10 cursor-pointer"
+                      >
+                        {copiedSlug === t.slug ? (
+                          <>
+                            <Check className="w-3 h-3 text-[#b6ff3b]" />
+                            কপি হয়েছে
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="w-3 h-3" />
+                            লিংক কপি
+                          </>
+                        )}
+                      </button>
+                    </div>
                   </div>
                   <h3 className="font-bangla-display text-lg font-bold text-white">{t.title}</h3>
                   <p className="text-xs text-[#8d97c4]">{t.venue}</p>
@@ -1622,6 +1637,16 @@ export default function UserPortal({
           </div>
         ))}
       </main>
+
+      {qrTournament && (
+        <TournamentQrModal
+          slug={qrTournament.slug}
+          title={qrTournament.title}
+          venue={qrTournament.venue}
+          url={getPublicTournamentUrl(qrTournament.slug)}
+          onClose={() => setQrTournament(null)}
+        />
+      )}
 
       {/* Mobile Bottom Navigation Bar */}
       <nav

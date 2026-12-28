@@ -12,6 +12,7 @@ import {
   Pencil,
   Play,
   Plus,
+  QrCode,
   RotateCcw,
   Save,
   Trash2,
@@ -37,6 +38,8 @@ import {
   resolveDynamicMatchTeams,
 } from '../utils/dynamicBracket.ts';
 import { describeGroupRankSource } from '../utils/groupKnockout.ts';
+import { getPublicTournamentUrl } from '../utils/nativeApp.ts';
+import TournamentQrModal from './TournamentQrModal.tsx';
 import { getStoredUserToken } from './UserPortal.tsx';
 
 type ManageTab = 'matches' | 'teams' | 'media';
@@ -1518,6 +1521,7 @@ export default function DynamicTournamentManage({
   const [modEmail, setModEmail] = useState('');
   const [modBusy, setModBusy] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [showQrModal, setShowQrModal] = useState(false);
 
   const showToast = useCallback((type: 'ok' | 'err', text: string) => {
     setToast({ type, text });
@@ -1644,8 +1648,16 @@ export default function DynamicTournamentManage({
           <div className="hidden sm:flex flex-wrap items-center gap-2">
             <button
               type="button"
+              onClick={() => setShowQrModal(true)}
+              className="min-h-[38px] px-3.5 rounded-xl border border-[#a3e635]/35 bg-[#a3e635]/15 text-[#a3e635] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer hover:bg-[#a3e635]/25"
+            >
+              <QrCode className="w-3.5 h-3.5" />
+              QR কোড
+            </button>
+            <button
+              type="button"
               onClick={() => {
-                const url = `${window.location.origin}/t/${state.slug}`;
+                const url = getPublicTournamentUrl(state.slug);
                 navigator.clipboard?.writeText(url).catch(() => {});
                 showToast('ok', 'পাবলিক লাইভ লিংক কপি হয়েছে');
               }}
@@ -1727,7 +1739,18 @@ export default function DynamicTournamentManage({
                   <button
                     type="button"
                     onClick={() => {
-                      const url = `${window.location.origin}/t/${state.slug}`;
+                      setMobileMenuOpen(false);
+                      setShowQrModal(true);
+                    }}
+                    className="min-h-[42px] px-3.5 rounded-xl bg-[#a3e635]/15 border border-[#a3e635]/35 text-sm font-semibold text-[#a3e635] flex items-center gap-2.5 text-left cursor-pointer"
+                  >
+                    <QrCode className="w-4 h-4" />
+                    QR কোড ও ডাউনলোড
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const url = getPublicTournamentUrl(state.slug);
                       navigator.clipboard?.writeText(url).catch(() => {});
                       showToast('ok', 'পাবলিক লাইভ লিংক কপি হয়েছে');
                       setMobileMenuOpen(false);
@@ -2415,6 +2438,16 @@ export default function DynamicTournamentManage({
           </div>
         )}
       </main>
+
+      {showQrModal && (
+        <TournamentQrModal
+          slug={state.slug}
+          title={state.title}
+          venue={state.venue}
+          url={getPublicTournamentUrl(state.slug)}
+          onClose={() => setShowQrModal(false)}
+        />
+      )}
     </div>
   );
 }

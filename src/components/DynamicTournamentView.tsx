@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowLeft, Clock, GitBranch, Home, LayoutGrid, Menu, Share2, Table2, Trophy, Users, Volume2, VolumeX, X } from 'lucide-react';
+import { ArrowLeft, Clock, GitBranch, Home, LayoutGrid, Menu, QrCode, Share2, Table2, Trophy, Users, Volume2, VolumeX, X } from 'lucide-react';
 import type {
   DynamicMatchDef,
   DynamicTournamentState,
@@ -21,6 +21,8 @@ import {
   type ComputedPlayerMatchStat,
 } from '../utils/dynamicBracket.ts';
 import { computeGroupStandings, describeGroupRankSource } from '../utils/groupKnockout.ts';
+import { getPublicTournamentUrl } from '../utils/nativeApp.ts';
+import TournamentQrModal from './TournamentQrModal.tsx';
 
 interface CelebrationEvent {
   id: number;
@@ -387,6 +389,7 @@ export default function DynamicTournamentView({
   }, []);
   const lastUpdatedAtRef = useRef<string | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [showQrModal, setShowQrModal] = useState(false);
   const [soundMuted, setSoundMuted] = useState<boolean>(() => {
     try {
       return localStorage.getItem('khelalive_sound_muted') === '1';
@@ -709,8 +712,17 @@ export default function DynamicTournamentView({
             </button>
             <button
               type="button"
+              onClick={() => setShowQrModal(true)}
+              aria-label="QR কোড"
+              className="min-h-[34px] sm:min-h-[36px] px-2 sm:px-2.5 rounded-xl border border-[#a3e635]/35 bg-[#a3e635]/15 text-[11px] sm:text-xs font-bold text-[#a3e635] hover:bg-[#a3e635]/25 inline-flex items-center gap-1 cursor-pointer"
+            >
+              <QrCode className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">QR কোড</span>
+            </button>
+            <button
+              type="button"
               onClick={() => {
-                const url = window.location.href;
+                const url = getPublicTournamentUrl(state.slug);
                 if (navigator.share) {
                   navigator.share({ title: state.title, url }).catch(() => {});
                 } else {
@@ -1965,6 +1977,16 @@ export default function DynamicTournamentView({
           </button>
         </div>
       </nav>
+
+      {showQrModal && (
+        <TournamentQrModal
+          slug={state.slug}
+          title={state.title}
+          venue={state.venue}
+          url={getPublicTournamentUrl(state.slug)}
+          onClose={() => setShowQrModal(false)}
+        />
+      )}
 
       {/* Big GOAL / WINNER Celebration Overlay (4.5s) */}
       <AnimatePresence>
