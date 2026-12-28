@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import AdminDashboard from './components/AdminDashboard.tsx';
+import AppSplashOverlay from './components/AppSplashOverlay.tsx';
 import BiometricLockGate from './components/BiometricLockGate.tsx';
 import DynamicTournamentManage from './components/DynamicTournamentManage.tsx';
 import DynamicTournamentView from './components/DynamicTournamentView.tsx';
@@ -81,16 +82,19 @@ export default function App() {
   }
 
   return (
-    <AnimatePresence mode="wait" initial={false}>
-      <motion.div
-        key={clean}
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        transition={{ duration: 0.2, ease: 'easeOut' }}
-      >
-        {pageNode}
-      </motion.div>
-    </AnimatePresence>
+    <>
+      <AppSplashOverlay />
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div
+          key={clean}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.2, ease: 'easeOut' }}
+        >
+          {pageNode}
+        </motion.div>
+      </AnimatePresence>
+    </>
   );
 }
